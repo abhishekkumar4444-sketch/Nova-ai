@@ -18,14 +18,17 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * Custom Capacitor plugin exposing Part 4 Foreground Service lifecycle controls:
+ * Custom Capacitor plugin exposing Part 4 + Part 5 service and emergency listening controls:
  * - startService
  * - stopService
+ * - stopListening
  * - getServiceStatus
+ * - getListeningStatus
+ * - setListeningState
  * - openAppSettings
  *
- * Strictly enforces runtime microphone permission before starting the service
- * and handles Android 12-15 foreground service restrictions gracefully.
+ * Emits "assistantStatusChanged" whenever native notification actions or lifecycle
+ * changes alter running, listening, or emergencyStopped state.
  */
 @CapacitorPlugin(
     name = "NovaAssistantService",
@@ -40,16 +43,56 @@ import com.getcapacitor.annotation.PermissionCallback;
         )
     }
 )
-public class AssistantServicePlugin extends Plugin {
+public class AssistantServicePlugin extends Plugin implements NovaAssistantService.StatusListener {
 
     @Override
     public void load() {
         NovaAssistantService.ensureChannel(getContext());
+        NovaAssistantService.setStatusListener(this);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        NovaAssistantService.setStatusListener(null);
+        super.handleOnDestroy();
+    }
+
+    @Override
+    public void onAssistantStatusChanged() {
+        notifyListeners("assistantStatusChanged", buildStatusObject(null), true);
     }
 
     @PluginMethod
     public void getServiceStatus(PluginCall call) {
         call.resolve(buildStatusObject(null));
+    }
+
+    @PluginMethod
+    public void getListeningStatus(PluginCall call) {
+        call.resolve(buildStatusObject(null));
+    }
+
+    @PluginMethod
+    public void setListeningState(PluginCall call) {
+        boolean requested = Boolean.TRUE.equals(call.getBoolean("listening", false));
+        boolean allowed = NovaAssistantService.setListeningExplicitly(getContext(), requested);
+        String msg = (!allowed && requested)
+            ? "Microphone permission is required before listening."
+            : null;
+        JSObject result = buildStatusObject(msg);
+        result.put("updated", allowed);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void stopListening(PluginCall call) {
+        NovaAssistantService.performEmergencyStopListening(getContext(), "app_emergency_stop");
+        JSObject result = buildStatusObject(
+            "Emergency stop complete. Microphone released and auto-restart disabled."
+        );
+        result.put("stoppedListening", true);
+        notifyListeners("assistantStatusChanged", result, true);
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -64,7 +107,7 @@ public class AssistantServicePlugin extends Plugin {
         }
 
         // Step 2: On Android 13+, request notification permission if still in prompt state
-        // so the ongoing service notification is clearly visible to the user.
+        // so the ongoing service notification with Stop controls is visible.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             getPermissionState("notifications") == PermissionState.PROMPT) {
             requestPermissionForAlias("notifications", call, "notificationsThenStartCallback");
@@ -97,13 +140,13 @@ public class AssistantServicePlugin extends Plugin {
 
     @PermissionCallback
     private void notificationsThenStartCallback(PluginCall call) {
-        // Even if the user denies POST_NOTIFICATIONS, still explain clearly and keep
-        // Android's behavior transparent without crashing.
         launchForegroundService(call);
     }
 
     @PluginMethod
     public void stopService(PluginCall call) {
+        // Safe for repeated stop requests: always release listening state first.
+        NovaAssistantService.performEmergencyStopListening(getContext(), "app_stop_service");
         try {
             Intent stopIntent = new Intent(getContext(), NovaAssistantService.class);
             stopIntent.setAction(NovaAssistantService.ACTION_STOP);
@@ -112,9 +155,13 @@ public class AssistantServicePlugin extends Plugin {
             // Service may already be stopped.
         }
 
-        JSObject result = buildStatusObject(null);
+        JSObject result = buildStatusObject(
+            "NOVA Assistant Service stopped. Notification removed and microphone released."
+        );
         result.put("active", false);
+        result.put("listening", false);
         result.put("stopped", true);
+        notifyListeners("assistantStatusChanged", result, true);
         call.resolve(result);
     }
 
@@ -138,15 +185,19 @@ public class AssistantServicePlugin extends Plugin {
             ContextCompat.startForegroundService(getContext(), intent);
 
             String note = !NotificationHelper.hasNotificationPermission(getContext())
-                ? "Service started, but notification permission is disabled. Enable notifications so the ongoing indicator is visible."
+                ? "Service started, but notification permission is disabled. Enable notifications to use Stop Listening and Stop Service from the shade."
                 : null;
 
             JSObject result = buildStatusObject(note);
             result.put("started", true);
             result.put("active", true);
+            result.put("listening", false);
+            result.put("emergencyStopped", false);
+            result.put("serviceState", "service-active");
             if (result.optLong("startedAt", 0L) == 0L) {
                 result.put("startedAt", System.currentTimeMillis());
             }
+            notifyListeners("assistantStatusChanged", result, true);
             call.resolve(result);
         } catch (SecurityException se) {
             JSObject result = buildStatusObject(
@@ -170,9 +221,23 @@ public class AssistantServicePlugin extends Plugin {
     }
 
     private JSObject buildStatusObject(String messageOverride) {
+        boolean active = NovaAssistantService.isRunning();
+        boolean listening = NovaAssistantService.isListening();
+        boolean emergencyStopped = NovaAssistantService.isEmergencyStopped();
+
+        String serviceState = listening
+            ? "listening"
+            : active
+                ? "service-active"
+                : "idle";
+
         JSObject obj = new JSObject();
         obj.put("platform", "android");
-        obj.put("active", NovaAssistantService.isRunning());
+        obj.put("active", active);
+        obj.put("listening", listening);
+        obj.put("emergencyStopped", emergencyStopped);
+        obj.put("serviceState", serviceState);
+        obj.put("lastStopReason", NovaAssistantService.getLastStopReason());
         obj.put("startedAt", NovaAssistantService.getStartedAtMs());
         obj.put("sdkInt", Build.VERSION.SDK_INT);
         obj.put("micPermission", resolveMicState());

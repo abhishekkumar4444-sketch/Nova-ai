@@ -81,6 +81,8 @@ export function useSpeechAssistant({
   const dataArrayRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const levelRef = useRef<number>(0);
   const finalReceivedRef = useRef<boolean>(false);
+  const emergencyStoppedRef = useRef<boolean>(false);
+  const sessionIdRef = useRef<number>(0);
   const onFinalRef = useRef(onFinalTranscript);
   const settingsRef = useRef(settings);
 
@@ -223,13 +225,22 @@ export function useSpeechAssistant({
   }, [startAudioMeter, stopAudioMeter]);
 
   const stopAll = useCallback(() => {
-    if (recognitionRef.current) {
+    // Invalidate any in-flight startListening() promises and pending callbacks
+    sessionIdRef.current += 1;
+    finalReceivedRef.current = true;
+
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
       try {
-        recognitionRef.current.abort();
+        rec.abort();
       } catch {
         // Ignore already stopped
       }
-      recognitionRef.current = null;
     }
     if (ttsSupported) {
       window.speechSynthesis.cancel();
@@ -238,6 +249,18 @@ export function useSpeechAssistant({
     setInterimTranscript('');
     setStatus('idle');
   }, [stopAudioMeter, ttsSupported]);
+
+  /**
+   * Emergency Stop Listening:
+   * Immediately halts speech recognition, cancels pending callbacks, releases
+   * microphone streams/AudioContext, silences TTS, and blocks any automatic restart
+   * until the user explicitly taps the microphone button again.
+   */
+  const emergencyStop = useCallback(() => {
+    emergencyStoppedRef.current = true;
+    setErrorMessage(null);
+    stopAll();
+  }, [stopAll]);
 
   const speak = useCallback(
     (text: string, overrideLang?: AssistantLanguage) => {
@@ -274,6 +297,10 @@ export function useSpeechAssistant({
   );
 
   const startListening = useCallback(async () => {
+    // Only an explicit user tap clears the emergency-stop guard.
+    emergencyStoppedRef.current = false;
+    const mySessionId = ++sessionIdRef.current;
+
     setErrorMessage(null);
     setInterimTranscript('');
     finalReceivedRef.current = false;
@@ -295,6 +322,13 @@ export function useSpeechAssistant({
     const hasMic = await startAudioMeter();
     if (!hasMic) return;
 
+    // Abort immediately if Emergency Stop fired while waiting for mic permission.
+    if (emergencyStoppedRef.current || sessionIdRef.current !== mySessionId) {
+      stopAudioMeter();
+      setStatus('idle');
+      return;
+    }
+
     try {
       const recognition = new Ctor();
       recognition.lang = settingsRef.current.language;
@@ -303,6 +337,10 @@ export function useSpeechAssistant({
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
+        if (emergencyStoppedRef.current || sessionIdRef.current !== mySessionId) {
+          stopAll();
+          return;
+        }
         setStatus('listening');
       };
 
@@ -414,6 +452,7 @@ export function useSpeechAssistant({
     startListening,
     stopListening,
     stopAll,
+    emergencyStop,
     speak,
     sampleWaveform,
   };

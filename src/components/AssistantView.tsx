@@ -64,6 +64,7 @@ interface AssistantViewProps {
   onSendTestNotification: () => void;
   onStartService: () => void;
   onStopService: () => void;
+  onEmergencyStop: () => void;
   onOpenAppSettings: () => void;
   onOpenHistory: () => void;
   onOpenAndroid: () => void;
@@ -131,6 +132,7 @@ export function AssistantView({
   onSendTestNotification,
   onStartService,
   onStopService,
+  onEmergencyStop,
   onOpenAppSettings,
   onOpenHistory,
   onOpenAndroid,
@@ -156,7 +158,7 @@ export function AssistantView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Part 4 · Native foreground service, reminders & voice
+                Part 5 · Emergency stop, foreground service & voice
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
                 Speak to NOVA
@@ -244,9 +246,19 @@ export function AssistantView({
 
             <p className="mt-4 text-xs text-slate-500 dark:text-slate-400 text-center">
               {isListening
-                ? 'Listening now. Tap the button again to stop.'
-                : 'Push to talk · Hindi, Hinglish, or English commands.'}
+                ? 'Listening now. Tap Stop or use Emergency Stop below.'
+                : serviceStatus.active
+                  ? 'Service Active (standby) · Push to talk when ready.'
+                  : 'Idle · Push to talk · Hindi, Hinglish, or English commands.'}
             </p>
+
+            <button
+              type="button"
+              onClick={onEmergencyStop}
+              className="mt-3 min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            >
+              Emergency Stop Listening
+            </button>
           </div>
 
           {/* Sensitive Action Confirmation Card */}
@@ -404,10 +416,12 @@ export function AssistantView({
       <div className="lg:col-span-5 flex flex-col gap-6">
         <AssistantServiceCard
           status={serviceStatus}
+          isListeningNow={isListening}
           busy={serviceBusy}
           feedback={serviceFeedback}
           onStart={onStartService}
           onStop={onStopService}
+          onEmergencyStop={onEmergencyStop}
           onOpenSettings={onOpenAppSettings}
           compact
         />

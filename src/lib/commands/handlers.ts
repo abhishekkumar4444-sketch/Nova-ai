@@ -96,11 +96,11 @@ export function handleGreeting(
     success: true,
     reply: pickReply(language, {
       hinglish:
-        'Namaste! Main NOVA hoon. Part 4 mein native Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.',
+        'Namaste! Main NOVA hoon. Part 5 mein Emergency Stop Listening, Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.',
       hindi:
-        'नमस्ते! मैं नोवा हूँ। पार्ट 4 में नेटिव फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।',
+        'नमस्ते! मैं नोवा हूँ। पार्ट 5 में इमरजेंसी स्टॉप लिसनिंग, फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।',
       english:
-        'Hello! I am NOVA. Part 4 supports the native Foreground Service, AlarmManager reminders, tasks, and app commands.',
+        'Hello! I am NOVA. Part 5 supports Emergency Stop Listening, the Foreground Service, AlarmManager reminders, tasks, and app commands.',
     }),
   };
 }
@@ -118,11 +118,11 @@ export function handleWakeWordNotice(
     roadmapPart: 'Part 6–7',
     reply: pickReply(language, {
       hinglish:
-        'Foreground Service ready hai, lekin "Hey NOVA" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.',
+        'Foreground Service aur Emergency Stop ready hain, lekin "Hey NOVA" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.',
       hindi:
-        'फोरग्राउंड सर्विस तैयार है, लेकिन "Hey NOVA" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।',
+        'फोरग्राउंड सर्विस और इमरजेंसी स्टॉप तैयार हैं, लेकिन "Hey NOVA" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।',
       english:
-        'The Foreground Service is available, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7.',
+        'The Foreground Service and Emergency Stop controls are ready, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7.',
     }),
   };
 }

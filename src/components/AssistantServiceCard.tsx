@@ -1,22 +1,26 @@
-import { Play, ShieldCheck, Square } from 'lucide-react';
+import { OctagonX, Play, ShieldCheck, Square } from 'lucide-react';
 import type { AssistantServiceStatus } from '../types/nova';
 
 interface AssistantServiceCardProps {
   status: AssistantServiceStatus;
+  isListeningNow: boolean;
   busy: boolean;
   feedback: string | null;
   onStart: () => void;
   onStop: () => void;
+  onEmergencyStop: () => void;
   onOpenSettings: () => void;
   compact?: boolean;
 }
 
 export function AssistantServiceCard({
   status,
+  isListeningNow,
   busy,
   feedback,
   onStart,
   onStop,
+  onEmergencyStop,
   onOpenSettings,
   compact = false,
 }: AssistantServiceCardProps) {
@@ -25,6 +29,23 @@ export function AssistantServiceCard({
     isNative &&
     (status.micPermission === 'denied' ||
       status.notificationPermission === 'denied');
+
+  const isListening = isListeningNow || status.listening;
+  const displayStateLabel = isListening
+    ? 'Listening'
+    : status.active
+      ? 'Service Active'
+      : 'Idle';
+  const dotClass = isListening
+    ? 'bg-sky-500'
+    : status.active
+      ? 'bg-emerald-500'
+      : 'bg-slate-400 dark:bg-slate-600';
+  const labelColorClass = isListening
+    ? 'text-sky-600 dark:text-sky-400'
+    : status.active
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : 'text-slate-500 dark:text-slate-400';
 
   return (
     <section
@@ -35,7 +56,7 @@ export function AssistantServiceCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-            Assistant Foreground Service
+            Assistant Service & Listening Controls
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {isNative
@@ -45,31 +66,24 @@ export function AssistantServiceCard({
         </div>
         <div
           aria-live="polite"
-          className={`flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
-            status.active
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-slate-500 dark:text-slate-400'
-          }`}
+          className={`flex items-center gap-1.5 text-xs font-semibold shrink-0 ${labelColorClass}`}
         >
-          <span
-            aria-hidden="true"
-            className={`w-2 h-2 rounded-full ${
-              status.active
-                ? 'bg-emerald-500'
-                : 'bg-slate-400 dark:bg-slate-600'
-            }`}
-          />
-          <span>{status.active ? 'Active' : 'Inactive'}</span>
+          <span aria-hidden="true" className={`w-2 h-2 rounded-full ${dotClass}`} />
+          <span>{displayStateLabel}</span>
         </div>
       </div>
 
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-        Starts only when you tap Start and shows a persistent notification with a
-        Stop button. Wake-word detection (“Hey NOVA”) is{' '}
+        The persistent Android notification includes both{' '}
         <span className="font-medium text-slate-900 dark:text-slate-100">
-          not available yet
-        </span>
-        , and NOVA never records audio secretly or auto-starts after a reboot.
+          Stop Listening
+        </span>{' '}
+        and{' '}
+        <span className="font-medium text-slate-900 dark:text-slate-100">
+          Stop Service
+        </span>{' '}
+        while minimized. Wake-word detection (“Hey NOVA”) is not available yet,
+        and NOVA never restarts the microphone after an emergency stop.
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -92,12 +106,26 @@ export function AssistantServiceCard({
           <Square className="w-3.5 h-3.5 fill-current" />
           <span>Stop Service</span>
         </button>
+
+        <button
+          type="button"
+          onClick={onEmergencyStop}
+          className="min-h-[42px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+        >
+          <OctagonX className="w-4 h-4" />
+          <span>Emergency Stop Listening</span>
+        </button>
       </div>
 
       {isNative && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
           <span>Mic: {status.micPermission}</span>
           <span>Notifications: {status.notificationPermission}</span>
+          {status.emergencyStopped && (
+            <span className="text-red-600 dark:text-red-400 font-medium">
+              Emergency stop active (tap mic to listen again)
+            </span>
+          )}
           {status.active && status.startedAt > 0 && (
             <span className="font-mono tabular-nums">
               Started{' '}
@@ -133,9 +161,9 @@ export function AssistantServiceCard({
         <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <span>
-            Android 12–15 compliance: requires microphone permission before
-            launch, uses explicit user start only, displays a non-dismissible
-            service indicator, and stops immediately when you tap Stop Service.
+            Uses immutable PendingIntents, explicit user start only, safe
+            repeated stops, and immediate microphone release with no automatic
+            restart after Emergency Stop.
           </span>
         </div>
       )}

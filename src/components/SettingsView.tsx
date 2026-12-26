@@ -13,6 +13,7 @@ interface SettingsViewProps {
   voices: SpeechSynthesisVoice[];
   ttsSupported: boolean;
   serviceStatus: AssistantServiceStatus;
+  isListeningNow: boolean;
   serviceBusy: boolean;
   serviceFeedback: string | null;
   onUpdateSettings: (patch: Partial<NovaSettings>) => void;
@@ -20,6 +21,7 @@ interface SettingsViewProps {
   onRequestPermission: () => void;
   onStartService: () => void;
   onStopService: () => void;
+  onEmergencyStop: () => void;
   onOpenAppSettings: () => void;
 }
 
@@ -39,6 +41,7 @@ export function SettingsView({
   voices,
   ttsSupported,
   serviceStatus,
+  isListeningNow,
   serviceBusy,
   serviceFeedback,
   onUpdateSettings,
@@ -46,6 +49,7 @@ export function SettingsView({
   onRequestPermission,
   onStartService,
   onStopService,
+  onEmergencyStop,
   onOpenAppSettings,
 }: SettingsViewProps) {
   return (
@@ -254,10 +258,12 @@ export function SettingsView({
       <div className="lg:col-span-5 space-y-6">
         <AssistantServiceCard
           status={serviceStatus}
+          isListeningNow={isListeningNow}
           busy={serviceBusy}
           feedback={serviceFeedback}
           onStart={onStartService}
           onStop={onStopService}
+          onEmergencyStop={onEmergencyStop}
           onOpenSettings={onOpenAppSettings}
         />
 

@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type {
   AssistantServiceStatus,
   MicPermissionState,
@@ -8,8 +8,13 @@ import type {
 interface NativeServicePayload {
   platform?: 'android' | 'web';
   active?: boolean;
+  listening?: boolean;
+  emergencyStopped?: boolean;
+  serviceState?: 'idle' | 'listening' | 'service-active';
+  lastStopReason?: string;
   started?: boolean;
   stopped?: boolean;
+  stoppedListening?: boolean;
   startedAt?: number;
   sdkInt?: number;
   micPermission?: MicPermissionState;
@@ -23,8 +28,15 @@ interface NativeServicePayload {
 interface NovaAssistantServicePlugin {
   startService(): Promise<NativeServicePayload>;
   stopService(): Promise<NativeServicePayload>;
+  stopListening(): Promise<NativeServicePayload>;
   getServiceStatus(): Promise<NativeServicePayload>;
+  getListeningStatus(): Promise<NativeServicePayload>;
+  setListeningState(options: { listening: boolean }): Promise<NativeServicePayload>;
   openAppSettings(): Promise<{ opened: boolean }>;
+  addListener(
+    eventName: 'assistantStatusChanged',
+    listenerFunc: (data: NativeServicePayload) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const NovaAssistantServiceNative =
@@ -38,9 +50,19 @@ function normalizeStatus(
   payload: NativeServicePayload,
   fallbackPlatform: 'android' | 'web',
 ): AssistantServiceStatus {
+  const active = Boolean(payload.active);
+  const listening = Boolean(payload.listening);
+  const serviceState =
+    payload.serviceState ??
+    (listening ? 'listening' : active ? 'service-active' : 'idle');
+
   return {
     platform: payload.platform ?? fallbackPlatform,
-    active: Boolean(payload.active),
+    active,
+    listening,
+    emergencyStopped: Boolean(payload.emergencyStopped),
+    serviceState,
+    lastStopReason: payload.lastStopReason ?? '',
     startedAt: typeof payload.startedAt === 'number' ? payload.startedAt : 0,
     sdkInt: payload.sdkInt,
     micPermission: payload.micPermission ?? 'prompt',
@@ -52,6 +74,28 @@ function normalizeStatus(
   };
 }
 
+function webFallbackStatus(
+  overrides: Partial<AssistantServiceStatus> = {},
+): AssistantServiceStatus {
+  const active = overrides.active ?? false;
+  const listening = overrides.listening ?? false;
+  return {
+    platform: 'web',
+    active,
+    listening,
+    emergencyStopped: overrides.emergencyStopped ?? false,
+    serviceState: listening ? 'listening' : active ? 'service-active' : 'idle',
+    lastStopReason: overrides.lastStopReason ?? '',
+    startedAt: 0,
+    micPermission: 'prompt',
+    notificationPermission: 'unsupported',
+    wakeWordSupported: false,
+    recordingAudio: false,
+    foregroundType: 'microphone',
+    message: overrides.message,
+  };
+}
+
 export async function getAssistantServiceStatus(): Promise<AssistantServiceStatus> {
   if (isNativeAndroidPlatform()) {
     try {
@@ -59,14 +103,9 @@ export async function getAssistantServiceStatus(): Promise<AssistantServiceStatu
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
+        ...webFallbackStatus(),
         platform: 'android',
-        active: false,
-        startedAt: 0,
-        micPermission: 'prompt',
         notificationPermission: 'prompt',
-        wakeWordSupported: false,
-        recordingAudio: false,
-        foregroundType: 'microphone',
         message:
           err instanceof Error
             ? err.message
@@ -74,17 +113,27 @@ export async function getAssistantServiceStatus(): Promise<AssistantServiceStatu
       };
     }
   }
+  return webFallbackStatus();
+}
 
-  return {
-    platform: 'web',
-    active: false,
-    startedAt: 0,
-    micPermission: 'prompt',
-    notificationPermission: 'unsupported',
-    wakeWordSupported: false,
-    recordingAudio: false,
-    foregroundType: 'microphone',
-  };
+export async function getNativeListeningStatus(): Promise<AssistantServiceStatus> {
+  if (isNativeAndroidPlatform()) {
+    try {
+      const payload = await NovaAssistantServiceNative.getListeningStatus();
+      return normalizeStatus(payload, 'android');
+    } catch (err) {
+      return {
+        ...webFallbackStatus(),
+        platform: 'android',
+        notificationPermission: 'prompt',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to read native listening status.',
+      };
+    }
+  }
+  return webFallbackStatus();
 }
 
 export async function startAssistantService(): Promise<AssistantServiceStatus> {
@@ -94,14 +143,9 @@ export async function startAssistantService(): Promise<AssistantServiceStatus> {
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
+        ...webFallbackStatus(),
         platform: 'android',
-        active: false,
-        startedAt: 0,
-        micPermission: 'prompt',
         notificationPermission: 'prompt',
-        wakeWordSupported: false,
-        recordingAudio: false,
-        foregroundType: 'microphone',
         message:
           err instanceof Error
             ? err.message
@@ -110,18 +154,10 @@ export async function startAssistantService(): Promise<AssistantServiceStatus> {
     }
   }
 
-  return {
-    platform: 'web',
-    active: false,
-    startedAt: 0,
-    micPermission: 'prompt',
-    notificationPermission: 'unsupported',
-    wakeWordSupported: false,
-    recordingAudio: false,
-    foregroundType: 'microphone',
+  return webFallbackStatus({
     message:
-      'Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to run it on-device.',
-  };
+      'Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to test it on-device.',
+  });
 }
 
 export async function stopAssistantService(): Promise<AssistantServiceStatus> {
@@ -131,14 +167,11 @@ export async function stopAssistantService(): Promise<AssistantServiceStatus> {
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
+        ...webFallbackStatus(),
         platform: 'android',
-        active: false,
-        startedAt: 0,
-        micPermission: 'prompt',
         notificationPermission: 'prompt',
-        wakeWordSupported: false,
-        recordingAudio: false,
-        foregroundType: 'microphone',
+        emergencyStopped: true,
+        lastStopReason: 'error_fallback',
         message:
           err instanceof Error
             ? err.message
@@ -147,17 +180,70 @@ export async function stopAssistantService(): Promise<AssistantServiceStatus> {
     }
   }
 
-  return {
-    platform: 'web',
-    active: false,
-    startedAt: 0,
-    micPermission: 'prompt',
-    notificationPermission: 'unsupported',
-    wakeWordSupported: false,
-    recordingAudio: false,
-    foregroundType: 'microphone',
-    message: 'Service is inactive.',
-  };
+  return webFallbackStatus({
+    emergencyStopped: true,
+    lastStopReason: 'app_stop_service',
+    message: 'Service is inactive. Audio processing stopped.',
+  });
+}
+
+export async function stopNativeListening(): Promise<AssistantServiceStatus> {
+  if (isNativeAndroidPlatform()) {
+    try {
+      const payload = await NovaAssistantServiceNative.stopListening();
+      return normalizeStatus(payload, 'android');
+    } catch (err) {
+      return {
+        ...webFallbackStatus(),
+        platform: 'android',
+        notificationPermission: 'prompt',
+        emergencyStopped: true,
+        lastStopReason: 'error_fallback',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach native stopListening.',
+      };
+    }
+  }
+
+  return webFallbackStatus({
+    emergencyStopped: true,
+    lastStopReason: 'app_emergency_stop',
+    message:
+      'Emergency stop complete. Microphone released and auto-restart prevented.',
+  });
+}
+
+export async function syncNativeListeningState(
+  listening: boolean,
+): Promise<AssistantServiceStatus | null> {
+  if (!isNativeAndroidPlatform()) return null;
+  try {
+    const payload = await NovaAssistantServiceNative.setListeningState({ listening });
+    return normalizeStatus(payload, 'android');
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeToServiceStatus(
+  onStatus: (status: AssistantServiceStatus) => void,
+): Promise<() => void> {
+  if (!isNativeAndroidPlatform()) {
+    return () => {};
+  }
+  try {
+    const handle = await NovaAssistantServiceNative.addListener(
+      'assistantStatusChanged',
+      (data) => onStatus(normalizeStatus(data, 'android')),
+    );
+    return () => {
+      void handle.remove();
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 export async function openAssistantAppSettings(): Promise<boolean> {

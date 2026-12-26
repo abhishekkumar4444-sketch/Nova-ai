@@ -11553,6 +11553,26 @@ var Moon = createLucideIcon("moon", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var OctagonX = createLucideIcon("octagon-x", [
+	["path", {
+		d: "m15 9-6 6",
+		key: "1uzhvr"
+	}],
+	["path", {
+		d: "M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z",
+		key: "2d38gg"
+	}],
+	["path", {
+		d: "m9 9 6 6",
+		key: "z0biqf"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Pencil = createLucideIcon("pencil", [["path", {
 	d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
 	key: "1a8usu"
@@ -13145,9 +13165,9 @@ var ROADMAP_UPGRADES = [
 	},
 	{
 		part: "Part 5",
-		title: "Emergency Stop & Service Lifecycle Hardening",
-		layer: "Native Android",
-		description: "Global audio cutoff, notification sync hardening, and OEM battery-saver guidance (not started yet)."
+		title: "Emergency Stop & Listening Controls",
+		layer: "Completed",
+		description: "Persistent notification Stop Listening + Stop Service actions, immediate SpeechRecognizer & audio release, callback cancellation, no auto-restart after emergency stop, and live native-to-frontend status sync."
 	},
 	{
 		part: "Part 6–7",
@@ -13619,9 +13639,9 @@ function handleGreeting(normalized, language) {
 		kind: "greeting",
 		success: true,
 		reply: pickReply(language, {
-			hinglish: "Namaste! Main NOVA hoon. Part 4 mein native Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.",
-			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 4 में नेटिव फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।",
-			english: "Hello! I am NOVA. Part 4 supports the native Foreground Service, AlarmManager reminders, tasks, and app commands."
+			hinglish: "Namaste! Main NOVA hoon. Part 5 mein Emergency Stop Listening, Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.",
+			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 5 में इमरजेंसी स्टॉप लिसनिंग, फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।",
+			english: "Hello! I am NOVA. Part 5 supports Emergency Stop Listening, the Foreground Service, AlarmManager reminders, tasks, and app commands."
 		})
 	};
 }
@@ -13632,9 +13652,9 @@ function handleWakeWordNotice(normalized, language) {
 		success: false,
 		roadmapPart: "Part 6–7",
 		reply: pickReply(language, {
-			hinglish: "Foreground Service ready hai, lekin \"Hey NOVA\" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.",
-			hindi: "फोरग्राउंड सर्विस तैयार है, लेकिन \"Hey NOVA\" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।",
-			english: "The Foreground Service is available, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7."
+			hinglish: "Foreground Service aur Emergency Stop ready hain, lekin \"Hey NOVA\" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.",
+			hindi: "फोरग्राउंड सर्विस और इमरजेंसी स्टॉप तैयार हैं, लेकिन \"Hey NOVA\" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।",
+			english: "The Foreground Service and Emergency Stop controls are ready, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7."
 		})
 	};
 }
@@ -14465,9 +14485,13 @@ function AndroidCodeView() {
 	});
 }
 // src/components/AssistantServiceCard.tsx
-function AssistantServiceCard({ status, busy, feedback, onStart, onStop, onOpenSettings, compact = false }) {
+function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart, onStop, onEmergencyStop, onOpenSettings, compact = false }) {
 	const isNative = status.platform === "android";
 	const showSettingsLink = isNative && (status.micPermission === "denied" || status.notificationPermission === "denied");
+	const isListening = isListeningNow || status.listening;
+	const displayStateLabel = isListening ? "Listening" : status.active ? "Service Active" : "Idle";
+	const dotClass = isListening ? "bg-sky-500" : status.active ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600";
+	const labelColorClass = isListening ? "text-sky-600 dark:text-sky-400" : status.active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 		className: `bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl ${compact ? "p-5" : "p-6"}`,
 		children: [
@@ -14477,53 +14501,74 @@ function AssistantServiceCard({ status, busy, feedback, onStart, onStop, onOpenS
 					className: "min-w-0",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 						className: "text-base font-semibold text-slate-900 dark:text-slate-50",
-						children: "Assistant Foreground Service"
+						children: "Assistant Service & Listening Controls"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
 						children: isNative ? `Android native${status.sdkInt ? ` · API ${status.sdkInt}` : ""} · Type: microphone` : "Web preview · Runs natively inside the Android APK"
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					"aria-live": "polite",
-					className: `flex items-center gap-1.5 text-xs font-semibold shrink-0 ${status.active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`,
+					className: `flex items-center gap-1.5 text-xs font-semibold shrink-0 ${labelColorClass}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						"aria-hidden": "true",
-						className: `w-2 h-2 rounded-full ${status.active ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"}`
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: status.active ? "Active" : "Inactive" })]
+						className: `w-2 h-2 rounded-full ${dotClass}`
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: displayStateLabel })]
 				})]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 				className: "mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
 				children: [
-					"Starts only when you tap Start and shows a persistent notification with a Stop button. Wake-word detection (“Hey NOVA”) is",
+					"The persistent Android notification includes both",
 					" ",
 					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "font-medium text-slate-900 dark:text-slate-100",
-						children: "not available yet"
+						children: "Stop Listening"
 					}),
-					", and NOVA never records audio secretly or auto-starts after a reboot."
+					" ",
+					"and",
+					" ",
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "font-medium text-slate-900 dark:text-slate-100",
+						children: "Stop Service"
+					}),
+					" ",
+					"while minimized. Wake-word detection (“Hey NOVA”) is not available yet, and NOVA never restarts the microphone after an emergency stop."
 				]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mt-4 flex flex-wrap items-center gap-2",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-					type: "button",
-					onClick: onStart,
-					disabled: busy || status.active,
-					className: "min-h-[42px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Start Assistant Service" })]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-					type: "button",
-					onClick: onStop,
-					disabled: busy || !status.active,
-					className: "min-h-[42px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop Service" })]
-				})]
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onStart,
+						disabled: busy || status.active,
+						className: "min-h-[42px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Start Assistant Service" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onStop,
+						disabled: busy || !status.active,
+						className: "min-h-[42px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop Service" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onEmergencyStop,
+						className: "min-h-[42px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(OctagonX, { className: "w-4 h-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Emergency Stop Listening" })]
+					})
+				]
 			}),
 			isNative && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Mic: ", status.micPermission] }),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Notifications: ", status.notificationPermission] }),
+					status.emergencyStopped && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "text-red-600 dark:text-red-400 font-medium",
+						children: "Emergency stop active (tap mic to listen again)"
+					}),
 					status.active && status.startedAt > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 						className: "font-mono tabular-nums",
 						children: [
@@ -14550,7 +14595,7 @@ function AssistantServiceCard({ status, busy, feedback, onStart, onStop, onOpenS
 			}),
 			!compact && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Android 12–15 compliance: requires microphone permission before launch, uses explicit user start only, displays a non-dismissible service indicator, and stops immediately when you tap Stop Service." })]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Uses immutable PendingIntents, explicit user start only, safe repeated stops, and immediate microphone release with no automatic restart after Emergency Stop." })]
 			})
 		]
 	});
@@ -14958,7 +15003,7 @@ var LANGUAGE_OPTIONS = [
 		label: "English"
 	}
 ];
-function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
+function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onEmergencyStop, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
 	const [typedCommand, setTypedCommand] = import_react.useState("");
 	const isListening = status === "listening";
 	const isResponding = status === "responding";
@@ -14978,7 +15023,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "flex flex-wrap items-center justify-between gap-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-						children: "Part 4 · Native foreground service, reminders & voice"
+						children: "Part 5 · Emergency stop, foreground service & voice"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance",
 						children: "Speak to NOVA"
@@ -15026,7 +15071,13 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 							className: "mt-4 text-xs text-slate-500 dark:text-slate-400 text-center",
-							children: isListening ? "Listening now. Tap the button again to stop." : "Push to talk · Hindi, Hinglish, or English commands."
+							children: isListening ? "Listening now. Tap Stop or use Emergency Stop below." : serviceStatus.active ? "Service Active (standby) · Push to talk when ready." : "Idle · Push to talk · Hindi, Hinglish, or English commands."
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onEmergencyStop,
+							className: "mt-3 min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500",
+							children: "Emergency Stop Listening"
 						})
 					]
 				}),
@@ -15163,10 +15214,12 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
 					status: serviceStatus,
+					isListeningNow: isListening,
 					busy: serviceBusy,
 					feedback: serviceFeedback,
 					onStart: onStartService,
 					onStop: onStopService,
+					onEmergencyStop,
 					onOpenSettings: onOpenAppSettings,
 					compact: true
 				}),
@@ -15555,7 +15608,7 @@ var LANGUAGES = [
 		note: "Standard English recognition"
 	}
 ];
-function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, serviceBusy, serviceFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onOpenAppSettings }) {
+function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, isListeningNow, serviceBusy, serviceFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onEmergencyStop, onOpenAppSettings }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15717,10 +15770,12 @@ function SettingsView({ settings, permission, voices, ttsSupported, serviceStatu
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
 					status: serviceStatus,
+					isListeningNow,
 					busy: serviceBusy,
 					feedback: serviceFeedback,
 					onStart: onStartService,
 					onStop: onStopService,
+					onEmergencyStop,
 					onOpenSettings: onOpenAppSettings
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
@@ -15810,6 +15865,8 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 	const dataArrayRef = import_react.useRef(null);
 	const levelRef = import_react.useRef(0);
 	const finalReceivedRef = import_react.useRef(false);
+	const emergencyStoppedRef = import_react.useRef(false);
+	const sessionIdRef = import_react.useRef(0);
 	const onFinalRef = import_react.useRef(onFinalTranscript);
 	const settingsRef = import_react.useRef(settings);
 	import_react.useEffect(() => {
@@ -15926,17 +15983,35 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		return ok;
 	}, [startAudioMeter, stopAudioMeter]);
 	const stopAll = import_react.useCallback(() => {
-		if (recognitionRef.current) {
+		sessionIdRef.current += 1;
+		finalReceivedRef.current = true;
+		const rec = recognitionRef.current;
+		recognitionRef.current = null;
+		if (rec) {
+			rec.onstart = null;
+			rec.onresult = null;
+			rec.onerror = null;
+			rec.onend = null;
 			try {
-				recognitionRef.current.abort();
+				rec.abort();
 			} catch {}
-			recognitionRef.current = null;
 		}
 		if (ttsSupported) window.speechSynthesis.cancel();
 		stopAudioMeter();
 		setInterimTranscript("");
 		setStatus("idle");
 	}, [stopAudioMeter, ttsSupported]);
+	/**
+	* Emergency Stop Listening:
+	* Immediately halts speech recognition, cancels pending callbacks, releases
+	* microphone streams/AudioContext, silences TTS, and blocks any automatic restart
+	* until the user explicitly taps the microphone button again.
+	*/
+	const emergencyStop = import_react.useCallback(() => {
+		emergencyStoppedRef.current = true;
+		setErrorMessage(null);
+		stopAll();
+	}, [stopAll]);
 	const speak = import_react.useCallback((text, overrideLang) => {
 		const current = settingsRef.current;
 		if (!ttsSupported || !current.ttsEnabled) {
@@ -15959,6 +16034,8 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		window.speechSynthesis.speak(utterance);
 	}, [ttsSupported]);
 	const startListening = import_react.useCallback(async () => {
+		emergencyStoppedRef.current = false;
+		const mySessionId = ++sessionIdRef.current;
 		setErrorMessage(null);
 		setInterimTranscript("");
 		finalReceivedRef.current = false;
@@ -15970,6 +16047,11 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 			return;
 		}
 		if (!await startAudioMeter()) return;
+		if (emergencyStoppedRef.current || sessionIdRef.current !== mySessionId) {
+			stopAudioMeter();
+			setStatus("idle");
+			return;
+		}
 		try {
 			const recognition = new Ctor();
 			recognition.lang = settingsRef.current.language;
@@ -15977,6 +16059,10 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 			recognition.interimResults = true;
 			recognition.maxAlternatives = 1;
 			recognition.onstart = () => {
+				if (emergencyStoppedRef.current || sessionIdRef.current !== mySessionId) {
+					stopAll();
+					return;
+				}
 				setStatus("listening");
 			};
 			recognition.onresult = (event) => {
@@ -16063,6 +16149,7 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		startListening,
 		stopListening,
 		stopAll,
+		emergencyStop,
 		speak,
 		sampleWaveform
 	};
@@ -16733,9 +16820,16 @@ function isNativeAndroidPlatform() {
 	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 function normalizeStatus(payload, fallbackPlatform) {
+	const active = Boolean(payload.active);
+	const listening = Boolean(payload.listening);
+	const serviceState = payload.serviceState ?? (listening ? "listening" : active ? "service-active" : "idle");
 	return {
 		platform: payload.platform ?? fallbackPlatform,
-		active: Boolean(payload.active),
+		active,
+		listening,
+		emergencyStopped: Boolean(payload.emergencyStopped),
+		serviceState,
+		lastStopReason: payload.lastStopReason ?? "",
 		startedAt: typeof payload.startedAt === "number" ? payload.startedAt : 0,
 		sdkInt: payload.sdkInt,
 		micPermission: payload.micPermission ?? "prompt",
@@ -16746,88 +16840,107 @@ function normalizeStatus(payload, fallbackPlatform) {
 		message: payload.message
 	};
 }
-async function getAssistantServiceStatus() {
-	if (isNativeAndroidPlatform()) try {
-		return normalizeStatus(await NovaAssistantServiceNative.getServiceStatus(), "android");
-	} catch (err) {
-		return {
-			platform: "android",
-			active: false,
-			startedAt: 0,
-			micPermission: "prompt",
-			notificationPermission: "prompt",
-			wakeWordSupported: false,
-			recordingAudio: false,
-			foregroundType: "microphone",
-			message: err instanceof Error ? err.message : "Unable to read native service status."
-		};
-	}
+function webFallbackStatus(overrides = {}) {
+	const active = overrides.active ?? false;
+	const listening = overrides.listening ?? false;
 	return {
 		platform: "web",
-		active: false,
+		active,
+		listening,
+		emergencyStopped: overrides.emergencyStopped ?? false,
+		serviceState: listening ? "listening" : active ? "service-active" : "idle",
+		lastStopReason: overrides.lastStopReason ?? "",
 		startedAt: 0,
 		micPermission: "prompt",
 		notificationPermission: "unsupported",
 		wakeWordSupported: false,
 		recordingAudio: false,
-		foregroundType: "microphone"
+		foregroundType: "microphone",
+		message: overrides.message
 	};
+}
+async function getNativeListeningStatus() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus(await NovaAssistantServiceNative.getListeningStatus(), "android");
+	} catch (err) {
+		return {
+			...webFallbackStatus(),
+			platform: "android",
+			notificationPermission: "prompt",
+			message: err instanceof Error ? err.message : "Unable to read native listening status."
+		};
+	}
+	return webFallbackStatus();
 }
 async function startAssistantService() {
 	if (isNativeAndroidPlatform()) try {
 		return normalizeStatus(await NovaAssistantServiceNative.startService(), "android");
 	} catch (err) {
 		return {
+			...webFallbackStatus(),
 			platform: "android",
-			active: false,
-			startedAt: 0,
-			micPermission: "prompt",
 			notificationPermission: "prompt",
-			wakeWordSupported: false,
-			recordingAudio: false,
-			foregroundType: "microphone",
 			message: err instanceof Error ? err.message : "Unable to start the Android foreground service."
 		};
 	}
-	return {
-		platform: "web",
-		active: false,
-		startedAt: 0,
-		micPermission: "prompt",
-		notificationPermission: "unsupported",
-		wakeWordSupported: false,
-		recordingAudio: false,
-		foregroundType: "microphone",
-		message: "Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to run it on-device."
-	};
+	return webFallbackStatus({ message: "Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to test it on-device." });
 }
 async function stopAssistantService() {
 	if (isNativeAndroidPlatform()) try {
 		return normalizeStatus(await NovaAssistantServiceNative.stopService(), "android");
 	} catch (err) {
 		return {
+			...webFallbackStatus(),
 			platform: "android",
-			active: false,
-			startedAt: 0,
-			micPermission: "prompt",
 			notificationPermission: "prompt",
-			wakeWordSupported: false,
-			recordingAudio: false,
-			foregroundType: "microphone",
+			emergencyStopped: true,
+			lastStopReason: "error_fallback",
 			message: err instanceof Error ? err.message : "Unable to stop the Android foreground service."
 		};
 	}
-	return {
-		platform: "web",
-		active: false,
-		startedAt: 0,
-		micPermission: "prompt",
-		notificationPermission: "unsupported",
-		wakeWordSupported: false,
-		recordingAudio: false,
-		foregroundType: "microphone",
-		message: "Service is inactive."
-	};
+	return webFallbackStatus({
+		emergencyStopped: true,
+		lastStopReason: "app_stop_service",
+		message: "Service is inactive. Audio processing stopped."
+	});
+}
+async function stopNativeListening() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus(await NovaAssistantServiceNative.stopListening(), "android");
+	} catch (err) {
+		return {
+			...webFallbackStatus(),
+			platform: "android",
+			notificationPermission: "prompt",
+			emergencyStopped: true,
+			lastStopReason: "error_fallback",
+			message: err instanceof Error ? err.message : "Unable to reach native stopListening."
+		};
+	}
+	return webFallbackStatus({
+		emergencyStopped: true,
+		lastStopReason: "app_emergency_stop",
+		message: "Emergency stop complete. Microphone released and auto-restart prevented."
+	});
+}
+async function syncNativeListeningState(listening) {
+	if (!isNativeAndroidPlatform()) return null;
+	try {
+		return normalizeStatus(await NovaAssistantServiceNative.setListeningState({ listening }), "android");
+	} catch {
+		return null;
+	}
+}
+async function subscribeToServiceStatus(onStatus) {
+	if (!isNativeAndroidPlatform()) return () => {};
+	try {
+		const handle = await NovaAssistantServiceNative.addListener("assistantStatusChanged", (data) => onStatus(normalizeStatus(data, "android")));
+		return () => {
+			handle.remove();
+		};
+	} catch {
+		return () => {};
+	}
 }
 async function openAssistantAppSettings() {
 	if (!isNativeAndroidPlatform()) return false;
@@ -16957,6 +17070,10 @@ function App() {
 	const [serviceStatus, setServiceStatus] = import_react.useState({
 		platform: isNativeAndroidPlatform() ? "android" : "web",
 		active: false,
+		listening: false,
+		emergencyStopped: false,
+		serviceState: "idle",
+		lastStopReason: "",
 		startedAt: 0,
 		micPermission: "prompt",
 		notificationPermission: isNativeAndroidPlatform() ? "prompt" : "unsupported",
@@ -16982,7 +17099,7 @@ function App() {
 	const syncNativeState = import_react.useCallback(async () => {
 		const [status, svcStatus, nativeReminders] = await Promise.all([
 			getReminderPermissionStatus(),
-			getAssistantServiceStatus(),
+			getNativeListeningStatus(),
 			fetchNativeReminders(settings.language)
 		]);
 		setNotificationStatus(status);
@@ -17004,6 +17121,31 @@ function App() {
 			executeCommandRef.current(transcript, "voice");
 		}, [])
 	});
+	import_react.useEffect(() => {
+		let cleanup;
+		let cancelled = false;
+		subscribeToServiceStatus((next) => {
+			if (cancelled) return;
+			setServiceStatus(next);
+			if (next.emergencyStopped || !next.active) {
+				if (next.emergencyStopped) {
+					speech.emergencyStop();
+					setServiceFeedback(next.message ?? "Emergency stop received from notification. Microphone released.");
+				}
+			}
+		}).then((unsub) => {
+			if (cancelled) unsub();
+			else cleanup = unsub;
+		});
+		return () => {
+			cancelled = true;
+			cleanup?.();
+		};
+	}, [speech.emergencyStop]);
+	import_react.useEffect(() => {
+		if (!serviceStatus.active) return;
+		syncNativeListeningState(speech.status === "listening");
+	}, [serviceStatus.active, speech.status]);
 	const showTransientNotificationFeedback = import_react.useCallback((msg) => {
 		setNotificationFeedback(msg);
 		window.setTimeout(() => {
@@ -17221,11 +17363,22 @@ function App() {
 	};
 	const handleStopAssistantService = async () => {
 		setServiceBusy(true);
-		speech.stopAll();
+		speech.emergencyStop();
 		try {
 			const next = await stopAssistantService();
 			setServiceStatus(next);
 			setServiceFeedback(next.message ?? "NOVA Assistant Service stopped. Audio processing ended.");
+		} finally {
+			setServiceBusy(false);
+		}
+	};
+	const handleEmergencyStopListening = async () => {
+		speech.emergencyStop();
+		setServiceBusy(true);
+		try {
+			const next = await stopNativeListening();
+			setServiceStatus(next);
+			setServiceFeedback(next.message ?? "Emergency stop complete. Microphone released and auto-restart disabled.");
 		} finally {
 			setServiceBusy(false);
 		}
@@ -17300,9 +17453,9 @@ function App() {
 							className: "shrink-0",
 							children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
-								onClick: speech.stopAll,
-								disabled: !isActiveAudio,
-								className: `min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${isActiveAudio ? "bg-red-600 hover:bg-red-500 text-white" : "bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default"}`,
+								onClick: () => void handleEmergencyStopListening(),
+								disabled: !isActiveAudio && !serviceStatus.listening,
+								className: `min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${isActiveAudio || serviceStatus.listening ? "bg-red-600 hover:bg-red-500 text-white" : "bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop audio" })]
 							})
 						})
@@ -17351,6 +17504,7 @@ function App() {
 						onSendTestNotification: handleSendTestNotification,
 						onStartService: handleStartAssistantService,
 						onStopService: handleStopAssistantService,
+						onEmergencyStop: () => void handleEmergencyStopListening(),
 						onOpenAppSettings: handleOpenAppSettings,
 						onOpenHistory: () => setActiveTab("history"),
 						onOpenAndroid: () => setActiveTab("android")
@@ -17371,6 +17525,7 @@ function App() {
 						voices: speech.voices,
 						ttsSupported: speech.ttsSupported,
 						serviceStatus,
+						isListeningNow: speech.status === "listening",
 						serviceBusy,
 						serviceFeedback,
 						onUpdateSettings: handleUpdateSettings,
@@ -17378,6 +17533,7 @@ function App() {
 						onRequestPermission: speech.requestPermission,
 						onStartService: handleStartAssistantService,
 						onStopService: handleStopAssistantService,
+						onEmergencyStop: () => void handleEmergencyStopListening(),
 						onOpenAppSettings: handleOpenAppSettings
 					})
 				]

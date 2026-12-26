@@ -29,11 +29,14 @@ import {
   updateNativeReminder,
 } from './lib/novaRemindersBridge';
 import {
-  getAssistantServiceStatus,
+  getNativeListeningStatus,
   isNativeAndroidPlatform,
   openAssistantAppSettings,
   startAssistantService,
   stopAssistantService,
+  stopNativeListening,
+  subscribeToServiceStatus,
+  syncNativeListeningState,
 } from './lib/novaServiceBridge';
 import {
   loadAlarms,
@@ -84,6 +87,10 @@ export default function App() {
   const [serviceStatus, setServiceStatus] = useState<AssistantServiceStatus>({
     platform: isNativeAndroidPlatform() ? 'android' : 'web',
     active: false,
+    listening: false,
+    emergencyStopped: false,
+    serviceState: 'idle',
+    lastStopReason: '',
     startedAt: 0,
     micPermission: 'prompt',
     notificationPermission: isNativeAndroidPlatform() ? 'prompt' : 'unsupported',
@@ -114,7 +121,7 @@ export default function App() {
   const syncNativeState = useCallback(async () => {
     const [status, svcStatus, nativeReminders] = await Promise.all([
       getReminderPermissionStatus(),
-      getAssistantServiceStatus(),
+      getNativeListeningStatus(),
       fetchNativeReminders(settings.language),
     ]);
     setNotificationStatus(status);
@@ -148,6 +155,39 @@ export default function App() {
     settings,
     onFinalTranscript: handleFinalTranscript,
   });
+
+  // Subscribe to live native Foreground Service / notification events (Stop Listening / Stop Service).
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void subscribeToServiceStatus((next) => {
+      if (cancelled) return;
+      setServiceStatus(next);
+      if (next.emergencyStopped || !next.active) {
+        if (next.emergencyStopped) {
+          speech.emergencyStop();
+          setServiceFeedback(
+            next.message ??
+              'Emergency stop received from notification. Microphone released.',
+          );
+        }
+      }
+    }).then((unsub) => {
+      if (cancelled) unsub();
+      else cleanup = unsub;
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [speech.emergencyStop]);
+
+  // Keep the persistent Android notification text synchronized with active Push-to-Talk listening.
+  useEffect(() => {
+    if (!serviceStatus.active) return;
+    void syncNativeListeningState(speech.status === 'listening');
+  }, [serviceStatus.active, speech.status]);
 
   const showTransientNotificationFeedback = useCallback((msg: string) => {
     setNotificationFeedback(msg);
@@ -478,12 +518,28 @@ export default function App() {
 
   const handleStopAssistantService = async () => {
     setServiceBusy(true);
-    speech.stopAll();
+    speech.emergencyStop();
     try {
       const next = await stopAssistantService();
       setServiceStatus(next);
       setServiceFeedback(
         next.message ?? 'NOVA Assistant Service stopped. Audio processing ended.',
+      );
+    } finally {
+      setServiceBusy(false);
+    }
+  };
+
+  const handleEmergencyStopListening = async () => {
+    // Immediately abort mic, SpeechRecognizer, TTS, and pending callbacks synchronously.
+    speech.emergencyStop();
+    setServiceBusy(true);
+    try {
+      const next = await stopNativeListening();
+      setServiceStatus(next);
+      setServiceFeedback(
+        next.message ??
+          'Emergency stop complete. Microphone released and auto-restart disabled.',
       );
     } finally {
       setServiceBusy(false);
@@ -593,10 +649,10 @@ export default function App() {
           <div className="shrink-0">
             <button
               type="button"
-              onClick={speech.stopAll}
-              disabled={!isActiveAudio}
+              onClick={() => void handleEmergencyStopListening()}
+              disabled={!isActiveAudio && !serviceStatus.listening}
               className={`min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
-                isActiveAudio
+                isActiveAudio || serviceStatus.listening
                   ? 'bg-red-600 hover:bg-red-500 text-white'
                   : 'bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default'
               }`}
@@ -649,6 +705,7 @@ export default function App() {
             onSendTestNotification={handleSendTestNotification}
             onStartService={handleStartAssistantService}
             onStopService={handleStopAssistantService}
+            onEmergencyStop={() => void handleEmergencyStopListening()}
             onOpenAppSettings={handleOpenAppSettings}
             onOpenHistory={() => setActiveTab('history')}
             onOpenAndroid={() => setActiveTab('android')}
@@ -676,6 +733,7 @@ export default function App() {
             voices={speech.voices}
             ttsSupported={speech.ttsSupported}
             serviceStatus={serviceStatus}
+            isListeningNow={speech.status === 'listening'}
             serviceBusy={serviceBusy}
             serviceFeedback={serviceFeedback}
             onUpdateSettings={handleUpdateSettings}
@@ -683,6 +741,7 @@ export default function App() {
             onRequestPermission={speech.requestPermission}
             onStartService={handleStartAssistantService}
             onStopService={handleStopAssistantService}
+            onEmergencyStop={() => void handleEmergencyStopListening()}
             onOpenAppSettings={handleOpenAppSettings}
           />
         )}

@@ -1694,6 +1694,10 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .focus-visible\:ring-red-500:focus-visible {
+    --tw-ring-color: var(--color-red-500);
+  }
+
   .focus-visible\:ring-sky-500:focus-visible {
     --tw-ring-color: var(--color-sky-500);
   }

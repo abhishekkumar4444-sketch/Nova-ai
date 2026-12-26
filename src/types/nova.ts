@@ -27,6 +27,10 @@ export interface ReminderPermissionStatus {
 export interface AssistantServiceStatus {
   platform: 'android' | 'web';
   active: boolean;
+  listening: boolean;
+  emergencyStopped: boolean;
+  serviceState: 'idle' | 'listening' | 'service-active';
+  lastStopReason?: string;
   startedAt: number;
   sdkInt?: number;
   micPermission: MicPermissionState;

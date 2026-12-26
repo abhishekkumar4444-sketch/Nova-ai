@@ -1426,10 +1426,10 @@ export const ROADMAP_UPGRADES: Array<{
   },
   {
     part: 'Part 5',
-    title: 'Emergency Stop & Service Lifecycle Hardening',
-    layer: 'Native Android',
+    title: 'Emergency Stop & Listening Controls',
+    layer: 'Completed',
     description:
-      'Global audio cutoff, notification sync hardening, and OEM battery-saver guidance (not started yet).',
+      'Persistent notification Stop Listening + Stop Service actions, immediate SpeechRecognizer & audio release, callback cancellation, no auto-restart after emergency stop, and live native-to-frontend status sync.',
   },
   {
     part: 'Part 6–7',
