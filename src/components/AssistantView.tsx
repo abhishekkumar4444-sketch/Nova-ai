@@ -12,6 +12,7 @@ import {
 import { QUICK_COMMANDS } from '../lib/commandProcessor';
 import type {
   AssistantLanguage,
+  AssistantServiceStatus,
   AssistantStatus,
   CommandHistoryItem,
   MicPermissionState,
@@ -20,6 +21,7 @@ import type {
   PendingConfirmation,
   ReminderPermissionStatus,
 } from '../types/nova';
+import { AssistantServiceCard } from './AssistantServiceCard';
 import { TasksAlarmsPanel } from './TasksAlarmsPanel';
 import { VoiceWaveform } from './VoiceWaveform';
 
@@ -38,6 +40,9 @@ interface AssistantViewProps {
   alarms: NovaAlarm[];
   notificationStatus: ReminderPermissionStatus;
   notificationFeedback: string | null;
+  serviceStatus: AssistantServiceStatus;
+  serviceBusy: boolean;
+  serviceFeedback: string | null;
   pendingConfirmation: PendingConfirmation | null;
   sampleWaveform: () => { bars: number[]; level: number };
   onMicToggle: () => void;
@@ -57,6 +62,9 @@ interface AssistantViewProps {
   onRequestNotificationPermission: () => void;
   onOpenExactAlarmSettings: () => void;
   onSendTestNotification: () => void;
+  onStartService: () => void;
+  onStopService: () => void;
+  onOpenAppSettings: () => void;
   onOpenHistory: () => void;
   onOpenAndroid: () => void;
 }
@@ -99,6 +107,9 @@ export function AssistantView({
   alarms,
   notificationStatus,
   notificationFeedback,
+  serviceStatus,
+  serviceBusy,
+  serviceFeedback,
   pendingConfirmation,
   sampleWaveform,
   onMicToggle,
@@ -118,6 +129,9 @@ export function AssistantView({
   onRequestNotificationPermission,
   onOpenExactAlarmSettings,
   onSendTestNotification,
+  onStartService,
+  onStopService,
+  onOpenAppSettings,
   onOpenHistory,
   onOpenAndroid,
 }: AssistantViewProps) {
@@ -142,7 +156,7 @@ export function AssistantView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Part 3 · Native reminders, notifications & voice commands
+                Part 4 · Native foreground service, reminders & voice
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
                 Speak to NOVA
@@ -386,8 +400,18 @@ export function AssistantView({
         </div>
       </section>
 
-      {/* Right Column: Live Tasks/Alarms + Permission + Recent */}
+      {/* Right Column: Foreground Service + Live Tasks/Alarms + Permission + Recent */}
       <div className="lg:col-span-5 flex flex-col gap-6">
+        <AssistantServiceCard
+          status={serviceStatus}
+          busy={serviceBusy}
+          feedback={serviceFeedback}
+          onStart={onStartService}
+          onStop={onStopService}
+          onOpenSettings={onOpenAppSettings}
+          compact
+        />
+
         <TasksAlarmsPanel
           tasks={tasks}
           alarms={alarms}
@@ -423,7 +447,7 @@ export function AssistantView({
               <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {permission === 'denied'
                   ? 'Microphone access is blocked. Open your browser site settings, change Microphone to Allow, and refresh the page.'
-                  : 'Push-to-talk only. No background recording and no active wake-word detection in Part 2.'}
+                  : 'No hidden audio recording, no auto-start after reboot, and no active wake-word detection yet.'}
               </p>
 
               {permission !== 'granted' && permission !== 'unsupported' && (
@@ -444,7 +468,7 @@ export function AssistantView({
               onClick={onOpenAndroid}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap"
             >
-              <span>Inspect Part 2 Android Kotlin files</span>
+              <span>Inspect Android service & Kotlin files</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

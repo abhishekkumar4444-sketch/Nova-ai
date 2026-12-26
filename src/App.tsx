@@ -29,6 +29,13 @@ import {
   updateNativeReminder,
 } from './lib/novaRemindersBridge';
 import {
+  getAssistantServiceStatus,
+  isNativeAndroidPlatform,
+  openAssistantAppSettings,
+  startAssistantService,
+  stopAssistantService,
+} from './lib/novaServiceBridge';
+import {
   loadAlarms,
   loadHistory,
   loadSettings,
@@ -39,6 +46,7 @@ import {
   saveTasks,
 } from './lib/storage';
 import type {
+  AssistantServiceStatus,
   CommandHistoryItem,
   NavTab,
   NovaAlarm,
@@ -73,6 +81,18 @@ export default function App() {
   const [notificationFeedback, setNotificationFeedback] = useState<string | null>(
     null,
   );
+  const [serviceStatus, setServiceStatus] = useState<AssistantServiceStatus>({
+    platform: isNativeAndroidPlatform() ? 'android' : 'web',
+    active: false,
+    startedAt: 0,
+    micPermission: 'prompt',
+    notificationPermission: isNativeAndroidPlatform() ? 'prompt' : 'unsupported',
+    wakeWordSupported: false,
+    recordingAudio: false,
+    foregroundType: 'microphone',
+  });
+  const [serviceBusy, setServiceBusy] = useState(false);
+  const [serviceFeedback, setServiceFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
@@ -92,10 +112,14 @@ export default function App() {
   }, [alarms]);
 
   const syncNativeState = useCallback(async () => {
-    const status = await getReminderPermissionStatus();
+    const [status, svcStatus, nativeReminders] = await Promise.all([
+      getReminderPermissionStatus(),
+      getAssistantServiceStatus(),
+      fetchNativeReminders(settings.language),
+    ]);
     setNotificationStatus(status);
+    setServiceStatus(svcStatus);
 
-    const nativeReminders = await fetchNativeReminders(settings.language);
     if (nativeReminders) {
       setAlarms(nativeReminders);
     }
@@ -436,6 +460,46 @@ export default function App() {
     });
   };
 
+  const handleStartAssistantService = async () => {
+    setServiceBusy(true);
+    try {
+      const next = await startAssistantService();
+      setServiceStatus(next);
+      setServiceFeedback(
+        next.message ??
+          (next.active
+            ? 'NOVA Assistant Service is active. Persistent notification is visible with a Stop Service action.'
+            : 'Service could not be started.'),
+      );
+    } finally {
+      setServiceBusy(false);
+    }
+  };
+
+  const handleStopAssistantService = async () => {
+    setServiceBusy(true);
+    speech.stopAll();
+    try {
+      const next = await stopAssistantService();
+      setServiceStatus(next);
+      setServiceFeedback(
+        next.message ?? 'NOVA Assistant Service stopped. Audio processing ended.',
+      );
+    } finally {
+      setServiceBusy(false);
+    }
+  };
+
+  const handleOpenAppSettings = () => {
+    void openAssistantAppSettings().then((opened) => {
+      if (opened) {
+        setServiceFeedback(
+          'Allow Microphone and Notification permissions in Android Settings, then return to NOVA.',
+        );
+      }
+    });
+  };
+
   const isActiveAudio =
     speech.status === 'listening' ||
     speech.status === 'responding' ||
@@ -561,6 +625,9 @@ export default function App() {
             alarms={alarms}
             notificationStatus={notificationStatus}
             notificationFeedback={notificationFeedback}
+            serviceStatus={serviceStatus}
+            serviceBusy={serviceBusy}
+            serviceFeedback={serviceFeedback}
             pendingConfirmation={pendingConfirmation}
             sampleWaveform={speech.sampleWaveform}
             onMicToggle={handleMicToggle}
@@ -580,6 +647,9 @@ export default function App() {
             onRequestNotificationPermission={handleRequestNotificationPermission}
             onOpenExactAlarmSettings={handleOpenExactAlarmSettings}
             onSendTestNotification={handleSendTestNotification}
+            onStartService={handleStartAssistantService}
+            onStopService={handleStopAssistantService}
+            onOpenAppSettings={handleOpenAppSettings}
             onOpenHistory={() => setActiveTab('history')}
             onOpenAndroid={() => setActiveTab('android')}
           />
@@ -605,9 +675,15 @@ export default function App() {
             permission={speech.permission}
             voices={speech.voices}
             ttsSupported={speech.ttsSupported}
+            serviceStatus={serviceStatus}
+            serviceBusy={serviceBusy}
+            serviceFeedback={serviceFeedback}
             onUpdateSettings={handleUpdateSettings}
             onTestVoice={handleTestVoice}
             onRequestPermission={speech.requestPermission}
+            onStartService={handleStartAssistantService}
+            onStopService={handleStopAssistantService}
+            onOpenAppSettings={handleOpenAppSettings}
           />
         )}
       </main>

@@ -24,6 +24,19 @@ export interface ReminderPermissionStatus {
   exactAlarms: boolean;
 }
 
+export interface AssistantServiceStatus {
+  platform: 'android' | 'web';
+  active: boolean;
+  startedAt: number;
+  sdkInt?: number;
+  micPermission: MicPermissionState;
+  notificationPermission: NotificationPermissionState;
+  wakeWordSupported: boolean;
+  recordingAudio: boolean;
+  foregroundType: 'microphone';
+  message?: string;
+}
+
 export type CommandKind =
   | 'open_url'
   | 'open_app'

@@ -96,11 +96,11 @@ export function handleGreeting(
     success: true,
     reply: pickReply(language, {
       hinglish:
-        'Namaste! Main NOVA hoon. Part 3 mein native AlarmManager reminders, Snooze/Complete notifications, tasks aur app commands ready hain.',
+        'Namaste! Main NOVA hoon. Part 4 mein native Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.',
       hindi:
-        'नमस्ते! मैं नोवा हूँ। पार्ट 3 में नेटिव रिमाइंडर, नोटिफिकेशन, टास्क और ऐप कमांड तैयार हैं।',
+        'नमस्ते! मैं नोवा हूँ। पार्ट 4 में नेटिव फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।',
       english:
-        'Hello! I am NOVA. Part 3 supports native AlarmManager reminders, notification actions, tasks, and app commands.',
+        'Hello! I am NOVA. Part 4 supports the native Foreground Service, AlarmManager reminders, tasks, and app commands.',
     }),
   };
 }
@@ -118,11 +118,11 @@ export function handleWakeWordNotice(
     roadmapPart: 'Part 6–7',
     reply: pickReply(language, {
       hinglish:
-        'Wake-word ("Hey NOVA") aur background listening abhi enable nahi hua hai. Part 3 sirf AlarmManager reminders aur notifications cover karta hai.',
+        'Foreground Service ready hai, lekin "Hey NOVA" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.',
       hindi:
-        'वेक-वर्ड ("Hey NOVA") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। पार्ट 3 केवल अलार्म और रिमाइंडर नोटिफिकेशन के लिए है।',
+        'फोरग्राउंड सर्विस तैयार है, लेकिन "Hey NOVA" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।',
       english:
-        'Background “Hey NOVA” wake-word listening is not implemented yet. Part 3 covers native AlarmManager reminders and notifications.',
+        'The Foreground Service is available, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7.',
     }),
   };
 }

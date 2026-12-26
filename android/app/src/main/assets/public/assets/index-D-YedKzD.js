@@ -13138,16 +13138,22 @@ var ROADMAP_UPGRADES = [
 		description: "Custom Capacitor NovaReminders plugin with AlarmManager, AlarmReceiver, Snooze (+10 min) & Complete actions, BootReceiver persistence, Android 12+ exact alarm fallback, and Android 13+ notification permissions."
 	},
 	{
-		part: "Part 4–5",
-		title: "Foreground Service & Emergency Stop",
+		part: "Part 4",
+		title: "Native Android Foreground Service",
+		layer: "Completed",
+		description: "User-initiated Foreground Service with FOREGROUND_SERVICE_MICROPHONE (Android 14+), ongoing notification with Stop Service action, runtime permission checks, and Start/Stop Capacitor plugin."
+	},
+	{
+		part: "Part 5",
+		title: "Emergency Stop & Service Lifecycle Hardening",
 		layer: "Native Android",
-		description: "Declare FOREGROUND_SERVICE_MICROPHONE (Android 14+) with a visible ongoing notification and instant Stop Listening action."
+		description: "Global audio cutoff, notification sync hardening, and OEM battery-saver guidance (not started yet)."
 	},
 	{
 		part: "Part 6–7",
 		title: "Custom “Hey NOVA” Wake-Word Detection",
 		layer: "Native Android",
-		description: "Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet in Part 2."
+		description: "Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet."
 	},
 	{
 		part: "Part 8",
@@ -13613,9 +13619,9 @@ function handleGreeting(normalized, language) {
 		kind: "greeting",
 		success: true,
 		reply: pickReply(language, {
-			hinglish: "Namaste! Main NOVA hoon. Part 3 mein native AlarmManager reminders, Snooze/Complete notifications, tasks aur app commands ready hain.",
-			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 3 में नेटिव रिमाइंडर, नोटिफिकेशन, टास्क और ऐप कमांड तैयार हैं।",
-			english: "Hello! I am NOVA. Part 3 supports native AlarmManager reminders, notification actions, tasks, and app commands."
+			hinglish: "Namaste! Main NOVA hoon. Part 4 mein native Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.",
+			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 4 में नेटिव फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।",
+			english: "Hello! I am NOVA. Part 4 supports the native Foreground Service, AlarmManager reminders, tasks, and app commands."
 		})
 	};
 }
@@ -13626,9 +13632,9 @@ function handleWakeWordNotice(normalized, language) {
 		success: false,
 		roadmapPart: "Part 6–7",
 		reply: pickReply(language, {
-			hinglish: "Wake-word (\"Hey NOVA\") aur background listening abhi enable nahi hua hai. Part 3 sirf AlarmManager reminders aur notifications cover karta hai.",
-			hindi: "वेक-वर्ड (\"Hey NOVA\") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। पार्ट 3 केवल अलार्म और रिमाइंडर नोटिफिकेशन के लिए है।",
-			english: "Background “Hey NOVA” wake-word listening is not implemented yet. Part 3 covers native AlarmManager reminders and notifications."
+			hinglish: "Foreground Service ready hai, lekin \"Hey NOVA\" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.",
+			hindi: "फोरग्राउंड सर्विस तैयार है, लेकिन \"Hey NOVA\" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।",
+			english: "The Foreground Service is available, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7."
 		})
 	};
 }
@@ -14458,6 +14464,97 @@ function AndroidCodeView() {
 		]
 	});
 }
+// src/components/AssistantServiceCard.tsx
+function AssistantServiceCard({ status, busy, feedback, onStart, onStop, onOpenSettings, compact = false }) {
+	const isNative = status.platform === "android";
+	const showSettingsLink = isNative && (status.micPermission === "denied" || status.notificationPermission === "denied");
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+		className: `bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl ${compact ? "p-5" : "p-6"}`,
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-start justify-between gap-3",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-base font-semibold text-slate-900 dark:text-slate-50",
+						children: "Assistant Foreground Service"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
+						children: isNative ? `Android native${status.sdkInt ? ` · API ${status.sdkInt}` : ""} · Type: microphone` : "Web preview · Runs natively inside the Android APK"
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					"aria-live": "polite",
+					className: `flex items-center gap-1.5 text-xs font-semibold shrink-0 ${status.active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`,
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						"aria-hidden": "true",
+						className: `w-2 h-2 rounded-full ${status.active ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"}`
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: status.active ? "Active" : "Inactive" })]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+				className: "mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
+				children: [
+					"Starts only when you tap Start and shows a persistent notification with a Stop button. Wake-word detection (“Hey NOVA”) is",
+					" ",
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "font-medium text-slate-900 dark:text-slate-100",
+						children: "not available yet"
+					}),
+					", and NOVA never records audio secretly or auto-starts after a reboot."
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-4 flex flex-wrap items-center gap-2",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					onClick: onStart,
+					disabled: busy || status.active,
+					className: "min-h-[42px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Start Assistant Service" })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					onClick: onStop,
+					disabled: busy || !status.active,
+					className: "min-h-[42px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop Service" })]
+				})]
+			}),
+			isNative && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Mic: ", status.micPermission] }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Notifications: ", status.notificationPermission] }),
+					status.active && status.startedAt > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "font-mono tabular-nums",
+						children: [
+							"Started",
+							" ",
+							new Date(status.startedAt).toLocaleTimeString([], {
+								hour: "2-digit",
+								minute: "2-digit"
+							})
+						]
+					})
+				]
+			}),
+			feedback && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				role: "status",
+				className: "mt-3 text-xs leading-relaxed text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 rounded-lg px-3 py-2",
+				children: feedback
+			}),
+			showSettingsLink && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				onClick: onOpenSettings,
+				className: "mt-3 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline",
+				children: "Open Android App Settings to allow permissions"
+			}),
+			!compact && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Android 12–15 compliance: requires microphone permission before launch, uses explicit user start only, displays a non-dismissible service indicator, and stops immediately when you tap Stop Service." })]
+			})
+		]
+	});
+}
 // src/components/TasksAlarmsPanel.tsx
 function toLocalDateTimeInput(epochMs) {
 	const d = new Date(epochMs);
@@ -14861,7 +14958,7 @@ var LANGUAGE_OPTIONS = [
 		label: "English"
 	}
 ];
-function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onOpenHistory, onOpenAndroid }) {
+function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
 	const [typedCommand, setTypedCommand] = import_react.useState("");
 	const isListening = status === "listening";
 	const isResponding = status === "responding";
@@ -14881,7 +14978,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "flex flex-wrap items-center justify-between gap-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-						children: "Part 3 · Native reminders, notifications & voice commands"
+						children: "Part 4 · Native foreground service, reminders & voice"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance",
 						children: "Speak to NOVA"
@@ -15064,6 +15161,15 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "lg:col-span-5 flex flex-col gap-6",
 			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
+					status: serviceStatus,
+					busy: serviceBusy,
+					feedback: serviceFeedback,
+					onStart: onStartService,
+					onStop: onStopService,
+					onOpenSettings: onOpenAppSettings,
+					compact: true
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(TasksAlarmsPanel, {
 					tasks,
 					alarms,
@@ -15103,7 +15209,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
-									children: permission === "denied" ? "Microphone access is blocked. Open your browser site settings, change Microphone to Allow, and refresh the page." : "Push-to-talk only. No background recording and no active wake-word detection in Part 2."
+									children: permission === "denied" ? "Microphone access is blocked. Open your browser site settings, change Microphone to Allow, and refresh the page." : "No hidden audio recording, no auto-start after reboot, and no active wake-word detection yet."
 								}),
 								permission !== "granted" && permission !== "unsupported" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
@@ -15119,7 +15225,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 							type: "button",
 							onClick: onOpenAndroid,
 							className: "inline-flex items-center gap-1.5 text-sm font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Inspect Part 2 Android Kotlin files" }), /* @__PURE__ */ import_jsx_runtime.jsx(ArrowRight, { className: "w-4 h-4" })]
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Inspect Android service & Kotlin files" }), /* @__PURE__ */ import_jsx_runtime.jsx(ArrowRight, { className: "w-4 h-4" })]
 						})
 					})]
 				}),
@@ -15449,7 +15555,7 @@ var LANGUAGES = [
 		note: "Standard English recognition"
 	}
 ];
-function SettingsView({ settings, permission, voices, ttsSupported, onUpdateSettings, onTestVoice, onRequestPermission }) {
+function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, serviceBusy, serviceFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onOpenAppSettings }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15608,67 +15714,78 @@ function SettingsView({ settings, permission, voices, ttsSupported, onUpdateSett
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "lg:col-span-5 space-y-6",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-				className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-start justify-between gap-4",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
+					status: serviceStatus,
+					busy: serviceBusy,
+					feedback: serviceFeedback,
+					onStart: onStartService,
+					onStop: onStopService,
+					onOpenSettings: onOpenAppSettings
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-start justify-between gap-4",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-start gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
+								children: "“Hey NOVA” background wake word"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
+								children: "Native Android only · Scheduled for Parts 6–7"
+							})] })]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							role: "switch",
+							"aria-checked": false,
+							disabled: true,
+							"aria-label": "Wake word detection unavailable in web preview",
+							className: "relative w-12 h-7 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0 cursor-not-allowed opacity-70",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "block w-5 h-5 rounded-full bg-white dark:bg-slate-500 translate-x-1" })
+						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
+						children: "Browsers do not allow HTML, CSS, or JavaScript to run continuous background microphone listening. On Android, this switch will control a Foreground Service running an offline wake-word engine with a persistent notification stop button."
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "flex items-start gap-3",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Shield, { className: "w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
+								children: "Permissions & privacy"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
+								children: "NOVA uses Microphone access strictly when you interact with it. No hidden audio recording, no automatic startup after phone restart, no accessibility control, and no background audio uploads are ever performed."
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+								className: "mt-2 text-xs text-slate-500 dark:text-slate-400",
+								children: ["Browser mic status: ", permission]
+							}),
+							permission !== "granted" && permission !== "unsupported" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: onRequestPermission,
+								className: "mt-3 min-h-[38px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap",
+								children: "Request microphone permission"
+							})
+						] })]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "pt-4 border-t border-slate-200 dark:border-slate-800 flex items-start gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(BatteryCharging, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 							className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
-							children: "“Hey NOVA” background wake word"
+							children: "Battery & Android restrictions"
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
-							children: "Native Android only · Scheduled for Parts 6–7"
-						})] })]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						role: "switch",
-						"aria-checked": false,
-						disabled: true,
-						"aria-label": "Wake word detection unavailable in web preview",
-						className: "relative w-12 h-7 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0 cursor-not-allowed opacity-70",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "block w-5 h-5 rounded-full bg-white dark:bg-slate-500 translate-x-1" })
-					})]
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
-					children: "Browsers do not allow HTML, CSS, or JavaScript to run continuous background microphone listening. On Android, this switch will control a Foreground Service running an offline wake-word engine with a persistent notification stop button."
-				})]
-			}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-				className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-start gap-3",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Shield, { className: "w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-							className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
-							children: "Permissions & privacy"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 							className: "mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
-							children: "Part 1 uses Microphone access strictly during push-to-talk. No accessibility control, lock-screen bypass, hidden recording, or background audio uploads are ever performed."
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-							className: "mt-2 text-xs text-slate-500 dark:text-slate-400",
-							children: ["Browser mic status: ", permission]
-						}),
-						permission !== "granted" && permission !== "unsupported" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onRequestPermission,
-							className: "mt-3 min-h-[38px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap",
-							children: "Request microphone permission"
-						})
-					] })]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "pt-4 border-t border-slate-200 dark:border-slate-800 flex items-start gap-3",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(BatteryCharging, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-						className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
-						children: "Battery & Android restrictions"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
-						children: "Push-to-talk uses near-zero battery when idle. Future background listening (Part 6) requires Android’s foreground-service notification and may be paused by battery-saver policies on Xiaomi, Realme, or Samsung devices until the user exempts NOVA."
-					})] })]
-				})]
-			})]
+							children: "Push-to-talk uses near-zero battery when idle. Future background listening (Part 6) requires Android’s foreground-service notification and may be paused by battery-saver policies on Xiaomi, Realme, or Samsung devices until the user exempts NOVA."
+						})] })]
+					})]
+				})
+			]
 		})]
 	});
 }
@@ -16610,6 +16727,117 @@ async function sendTestNotification() {
 		};
 	}
 }
+// src/lib/novaServiceBridge.ts
+var NovaAssistantServiceNative = registerPlugin("NovaAssistantService");
+function isNativeAndroidPlatform() {
+	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+function normalizeStatus(payload, fallbackPlatform) {
+	return {
+		platform: payload.platform ?? fallbackPlatform,
+		active: Boolean(payload.active),
+		startedAt: typeof payload.startedAt === "number" ? payload.startedAt : 0,
+		sdkInt: payload.sdkInt,
+		micPermission: payload.micPermission ?? "prompt",
+		notificationPermission: payload.notificationPermission ?? "prompt",
+		wakeWordSupported: false,
+		recordingAudio: false,
+		foregroundType: "microphone",
+		message: payload.message
+	};
+}
+async function getAssistantServiceStatus() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus(await NovaAssistantServiceNative.getServiceStatus(), "android");
+	} catch (err) {
+		return {
+			platform: "android",
+			active: false,
+			startedAt: 0,
+			micPermission: "prompt",
+			notificationPermission: "prompt",
+			wakeWordSupported: false,
+			recordingAudio: false,
+			foregroundType: "microphone",
+			message: err instanceof Error ? err.message : "Unable to read native service status."
+		};
+	}
+	return {
+		platform: "web",
+		active: false,
+		startedAt: 0,
+		micPermission: "prompt",
+		notificationPermission: "unsupported",
+		wakeWordSupported: false,
+		recordingAudio: false,
+		foregroundType: "microphone"
+	};
+}
+async function startAssistantService() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus(await NovaAssistantServiceNative.startService(), "android");
+	} catch (err) {
+		return {
+			platform: "android",
+			active: false,
+			startedAt: 0,
+			micPermission: "prompt",
+			notificationPermission: "prompt",
+			wakeWordSupported: false,
+			recordingAudio: false,
+			foregroundType: "microphone",
+			message: err instanceof Error ? err.message : "Unable to start the Android foreground service."
+		};
+	}
+	return {
+		platform: "web",
+		active: false,
+		startedAt: 0,
+		micPermission: "prompt",
+		notificationPermission: "unsupported",
+		wakeWordSupported: false,
+		recordingAudio: false,
+		foregroundType: "microphone",
+		message: "Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to run it on-device."
+	};
+}
+async function stopAssistantService() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus(await NovaAssistantServiceNative.stopService(), "android");
+	} catch (err) {
+		return {
+			platform: "android",
+			active: false,
+			startedAt: 0,
+			micPermission: "prompt",
+			notificationPermission: "prompt",
+			wakeWordSupported: false,
+			recordingAudio: false,
+			foregroundType: "microphone",
+			message: err instanceof Error ? err.message : "Unable to stop the Android foreground service."
+		};
+	}
+	return {
+		platform: "web",
+		active: false,
+		startedAt: 0,
+		micPermission: "prompt",
+		notificationPermission: "unsupported",
+		wakeWordSupported: false,
+		recordingAudio: false,
+		foregroundType: "microphone",
+		message: "Service is inactive."
+	};
+}
+async function openAssistantAppSettings() {
+	if (!isNativeAndroidPlatform()) return false;
+	try {
+		const res = await NovaAssistantServiceNative.openAppSettings();
+		return Boolean(res.opened);
+	} catch {
+		return false;
+	}
+}
 // src/lib/storage.ts
 var HISTORY_KEY = "nova_part1_history_v1";
 var SETTINGS_KEY = "nova_part1_settings_v1";
@@ -16726,6 +16954,18 @@ function App() {
 		exactAlarms: false
 	});
 	const [notificationFeedback, setNotificationFeedback] = import_react.useState(null);
+	const [serviceStatus, setServiceStatus] = import_react.useState({
+		platform: isNativeAndroidPlatform() ? "android" : "web",
+		active: false,
+		startedAt: 0,
+		micPermission: "prompt",
+		notificationPermission: isNativeAndroidPlatform() ? "prompt" : "unsupported",
+		wakeWordSupported: false,
+		recordingAudio: false,
+		foregroundType: "microphone"
+	});
+	const [serviceBusy, setServiceBusy] = import_react.useState(false);
+	const [serviceFeedback, setServiceFeedback] = import_react.useState(null);
 	import_react.useEffect(() => {
 		document.documentElement.classList.toggle("dark", settings.theme === "dark");
 		saveSettings(settings);
@@ -16740,9 +16980,13 @@ function App() {
 		saveAlarms(alarms);
 	}, [alarms]);
 	const syncNativeState = import_react.useCallback(async () => {
-		const status = await getReminderPermissionStatus();
+		const [status, svcStatus, nativeReminders] = await Promise.all([
+			getReminderPermissionStatus(),
+			getAssistantServiceStatus(),
+			fetchNativeReminders(settings.language)
+		]);
 		setNotificationStatus(status);
-		const nativeReminders = await fetchNativeReminders(settings.language);
+		setServiceStatus(svcStatus);
 		if (nativeReminders) setAlarms(nativeReminders);
 	}, [settings.language]);
 	import_react.useEffect(() => {
@@ -16965,6 +17209,32 @@ function App() {
 			showTransientNotificationFeedback(res.sent ? "Test notification sent." : res.reason ?? "Could not send test notification.");
 		});
 	};
+	const handleStartAssistantService = async () => {
+		setServiceBusy(true);
+		try {
+			const next = await startAssistantService();
+			setServiceStatus(next);
+			setServiceFeedback(next.message ?? (next.active ? "NOVA Assistant Service is active. Persistent notification is visible with a Stop Service action." : "Service could not be started."));
+		} finally {
+			setServiceBusy(false);
+		}
+	};
+	const handleStopAssistantService = async () => {
+		setServiceBusy(true);
+		speech.stopAll();
+		try {
+			const next = await stopAssistantService();
+			setServiceStatus(next);
+			setServiceFeedback(next.message ?? "NOVA Assistant Service stopped. Audio processing ended.");
+		} finally {
+			setServiceBusy(false);
+		}
+	};
+	const handleOpenAppSettings = () => {
+		openAssistantAppSettings().then((opened) => {
+			if (opened) setServiceFeedback("Allow Microphone and Notification permissions in Android Settings, then return to NOVA.");
+		});
+	};
 	const isActiveAudio = speech.status === "listening" || speech.status === "responding" || speech.status === "processing";
 	const displayStatus = pendingConfirmation ? "awaiting-confirmation" : speech.status;
 	const handleMicToggle = () => {
@@ -17057,6 +17327,9 @@ function App() {
 						alarms,
 						notificationStatus,
 						notificationFeedback,
+						serviceStatus,
+						serviceBusy,
+						serviceFeedback,
 						pendingConfirmation,
 						sampleWaveform: speech.sampleWaveform,
 						onMicToggle: handleMicToggle,
@@ -17076,6 +17349,9 @@ function App() {
 						onRequestNotificationPermission: handleRequestNotificationPermission,
 						onOpenExactAlarmSettings: handleOpenExactAlarmSettings,
 						onSendTestNotification: handleSendTestNotification,
+						onStartService: handleStartAssistantService,
+						onStopService: handleStopAssistantService,
+						onOpenAppSettings: handleOpenAppSettings,
 						onOpenHistory: () => setActiveTab("history"),
 						onOpenAndroid: () => setActiveTab("android")
 					}),
@@ -17094,9 +17370,15 @@ function App() {
 						permission: speech.permission,
 						voices: speech.voices,
 						ttsSupported: speech.ttsSupported,
+						serviceStatus,
+						serviceBusy,
+						serviceFeedback,
 						onUpdateSettings: handleUpdateSettings,
 						onTestVoice: handleTestVoice,
-						onRequestPermission: speech.requestPermission
+						onRequestPermission: speech.requestPermission,
+						onStartService: handleStartAssistantService,
+						onStopService: handleStopAssistantService,
+						onOpenAppSettings: handleOpenAppSettings
 					})
 				]
 			}),

@@ -1418,18 +1418,25 @@ export const ROADMAP_UPGRADES: Array<{
       'Custom Capacitor NovaReminders plugin with AlarmManager, AlarmReceiver, Snooze (+10 min) & Complete actions, BootReceiver persistence, Android 12+ exact alarm fallback, and Android 13+ notification permissions.',
   },
   {
-    part: 'Part 4–5',
-    title: 'Foreground Service & Emergency Stop',
+    part: 'Part 4',
+    title: 'Native Android Foreground Service',
+    layer: 'Completed',
+    description:
+      'User-initiated Foreground Service with FOREGROUND_SERVICE_MICROPHONE (Android 14+), ongoing notification with Stop Service action, runtime permission checks, and Start/Stop Capacitor plugin.',
+  },
+  {
+    part: 'Part 5',
+    title: 'Emergency Stop & Service Lifecycle Hardening',
     layer: 'Native Android',
     description:
-      'Declare FOREGROUND_SERVICE_MICROPHONE (Android 14+) with a visible ongoing notification and instant Stop Listening action.',
+      'Global audio cutoff, notification sync hardening, and OEM battery-saver guidance (not started yet).',
   },
   {
     part: 'Part 6–7',
     title: 'Custom “Hey NOVA” Wake-Word Detection',
     layer: 'Native Android',
     description:
-      'Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet in Part 2.',
+      'Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet.',
   },
   {
     part: 'Part 8',

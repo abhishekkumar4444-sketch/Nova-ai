@@ -1,18 +1,26 @@
 import { BatteryCharging, Lock, Moon, Shield, Sun, Volume2 } from 'lucide-react';
 import type {
   AssistantLanguage,
+  AssistantServiceStatus,
   MicPermissionState,
   NovaSettings,
 } from '../types/nova';
+import { AssistantServiceCard } from './AssistantServiceCard';
 
 interface SettingsViewProps {
   settings: NovaSettings;
   permission: MicPermissionState;
   voices: SpeechSynthesisVoice[];
   ttsSupported: boolean;
+  serviceStatus: AssistantServiceStatus;
+  serviceBusy: boolean;
+  serviceFeedback: string | null;
   onUpdateSettings: (patch: Partial<NovaSettings>) => void;
   onTestVoice: () => void;
   onRequestPermission: () => void;
+  onStartService: () => void;
+  onStopService: () => void;
+  onOpenAppSettings: () => void;
 }
 
 const LANGUAGES: Array<{
@@ -30,9 +38,15 @@ export function SettingsView({
   permission,
   voices,
   ttsSupported,
+  serviceStatus,
+  serviceBusy,
+  serviceFeedback,
   onUpdateSettings,
   onTestVoice,
   onRequestPermission,
+  onStartService,
+  onStopService,
+  onOpenAppSettings,
 }: SettingsViewProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -236,8 +250,17 @@ export function SettingsView({
         </section>
       </div>
 
-      {/* Right Column: Wake Word, Battery & Privacy */}
+      {/* Right Column: Foreground Service, Wake Word, Battery & Privacy */}
       <div className="lg:col-span-5 space-y-6">
+        <AssistantServiceCard
+          status={serviceStatus}
+          busy={serviceBusy}
+          feedback={serviceFeedback}
+          onStart={onStartService}
+          onStop={onStopService}
+          onOpenSettings={onOpenAppSettings}
+        />
+
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -278,9 +301,10 @@ export function SettingsView({
                 Permissions & privacy
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Part 1 uses Microphone access strictly during push-to-talk. No
-                accessibility control, lock-screen bypass, hidden recording, or
-                background audio uploads are ever performed.
+                NOVA uses Microphone access strictly when you interact with it.
+                No hidden audio recording, no automatic startup after phone
+                restart, no accessibility control, and no background audio
+                uploads are ever performed.
               </p>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 Browser mic status: {permission}
