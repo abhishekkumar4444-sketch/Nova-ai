@@ -1,0 +1,441 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Code2,
+  History,
+  Mic,
+  Settings,
+  Square,
+} from 'lucide-react';
+import { AndroidCodeView } from './components/AndroidCodeView';
+import { AssistantView } from './components/AssistantView';
+import { HistoryView } from './components/HistoryView';
+import { NovaLogo } from './components/NovaLogo';
+import { SettingsView } from './components/SettingsView';
+import { useSpeechAssistant } from './hooks/useSpeechAssistant';
+import { processNovaCommand } from './lib/commandProcessor';
+import {
+  loadAlarms,
+  loadHistory,
+  loadSettings,
+  loadTasks,
+  saveAlarms,
+  saveHistory,
+  saveSettings,
+  saveTasks,
+} from './lib/storage';
+import type {
+  CommandHistoryItem,
+  NavTab,
+  NovaAlarm,
+  NovaSettings,
+  NovaTask,
+  PendingConfirmation,
+} from './types/nova';
+
+const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
+  { id: 'assistant', label: 'Assistant' },
+  { id: 'history', label: 'History' },
+  { id: 'android', label: 'Android Code' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<NavTab>('assistant');
+  const [settings, setSettings] = useState<NovaSettings>(() => loadSettings());
+  const [history, setHistory] = useState<CommandHistoryItem[]>(() => loadHistory());
+  const [tasks, setTasks] = useState<NovaTask[]>(() => loadTasks());
+  const [alarms, setAlarms] = useState<NovaAlarm[]>(() => loadAlarms());
+  const [latestEntry, setLatestEntry] = useState<CommandHistoryItem | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] =
+    useState<PendingConfirmation | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+    saveSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    saveHistory(history);
+  }, [history]);
+
+  useEffect(() => {
+    saveTasks(tasks);
+  }, [tasks]);
+
+  useEffect(() => {
+    saveAlarms(alarms);
+  }, [alarms]);
+
+  const executeCommandRef = useRef<(text: string, source: 'voice' | 'text') => void>(
+    () => {},
+  );
+
+  const handleFinalTranscript = useCallback((transcript: string) => {
+    executeCommandRef.current(transcript, 'voice');
+  }, []);
+
+  const speech = useSpeechAssistant({
+    settings,
+    onFinalTranscript: handleFinalTranscript,
+  });
+
+  const executeCommand = useCallback(
+    (rawText: string, source: 'voice' | 'text') => {
+      const cleaned = rawText.trim();
+      if (!cleaned) return;
+
+      speech.setErrorMessage(null);
+      const result = processNovaCommand(cleaned, settings.language, {
+        tasks,
+        alarms,
+      });
+
+      if (result.addTask) {
+        const nextTask: NovaTask = {
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: result.addTask.title,
+          completed: false,
+          createdAt: Date.now(),
+        };
+        setTasks((prev) => [nextTask, ...prev]);
+      }
+
+      if (result.completeTaskId) {
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === result.completeTaskId
+              ? { ...t, completed: true, completedAt: Date.now() }
+              : t,
+          ),
+        );
+      }
+
+      if (result.addAlarm) {
+        const nextAlarm: NovaAlarm = {
+          id: `alarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ...result.addAlarm,
+          createdAt: Date.now(),
+        };
+        setAlarms((prev) => [nextAlarm, ...prev]);
+      }
+
+      if (result.confirmation) {
+        setPendingConfirmation({
+          id: `confirm-${Date.now()}`,
+          ...result.confirmation,
+        });
+      } else {
+        setPendingConfirmation(null);
+      }
+
+      const entry: CommandHistoryItem = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        transcript: cleaned,
+        reply: result.reply,
+        kind: result.kind,
+        success: result.success,
+        language: settings.language,
+        timestamp: Date.now(),
+        actionLabel: result.actionLabel,
+        actionUrl: result.actionUrl,
+        androidIntent: result.androidIntent,
+        roadmapPart: result.roadmapPart,
+        source,
+      };
+
+      setLatestEntry(entry);
+      setHistory((prev) => [entry, ...prev].slice(0, 60));
+      setActiveTab('assistant');
+      speech.speak(result.reply, settings.language);
+    },
+    [alarms, settings.language, speech, tasks],
+  );
+
+  useEffect(() => {
+    executeCommandRef.current = executeCommand;
+  }, [executeCommand]);
+
+  const handleConfirmAction = () => {
+    if (!pendingConfirmation) return;
+    let reply = 'Action confirmed.';
+
+    if (pendingConfirmation.actionType === 'clear_tasks') {
+      setTasks([]);
+      reply =
+        settings.language === 'hi-IN'
+          ? 'सभी टास्क हटा दिए गए।'
+          : settings.language === 'en-IN'
+            ? 'Saare tasks delete kar diye gaye.'
+            : 'All tasks have been deleted.';
+    } else if (pendingConfirmation.actionType === 'clear_alarms') {
+      setAlarms([]);
+      reply =
+        settings.language === 'hi-IN'
+          ? 'सभी अलार्म और रिमाइंडर हटा दिए गए।'
+          : settings.language === 'en-IN'
+            ? 'Saare alarms aur reminders hata diye gaye.'
+            : 'All alarms and reminders have been cleared.';
+    } else if (pendingConfirmation.actionType === 'call') {
+      reply =
+        settings.language === 'hi-IN'
+          ? 'कॉल की पुष्टि हो गई। एंड्रॉइड ऐप में डायलर खुलेगा।'
+          : settings.language === 'en-IN'
+            ? 'Call confirmed. Native Android app mein ACTION_DIAL dialer khulega.'
+            : 'Call confirmed. On Android, this opens the dialer for you to place the call.';
+    } else if (pendingConfirmation.actionType === 'message') {
+      reply =
+        settings.language === 'hi-IN'
+          ? 'मैसेज ड्राफ्ट की पुष्टि हो गई। एंड्रॉइड ऐप में मैसेज ऐप खुलेगा।'
+          : settings.language === 'en-IN'
+            ? 'Message confirmed. Native Android app mein message draft open hoga.'
+            : 'Message draft confirmed. On Android, this opens your messaging app.';
+    }
+
+    setPendingConfirmation(null);
+    setLatestEntry((prev) =>
+      prev ? { ...prev, reply, success: true } : null,
+    );
+    speech.speak(reply, settings.language);
+  };
+
+  const handleCancelConfirmation = () => {
+    setPendingConfirmation(null);
+    const reply =
+      settings.language === 'hi-IN'
+        ? 'एक्शन रद्द कर दिया गया।'
+        : settings.language === 'en-IN'
+          ? 'Action cancel kar diya gaya.'
+          : 'Action cancelled.';
+    speech.speak(reply, settings.language);
+  };
+
+  const handleAddTaskDirect = (title: string) => {
+    setTasks((prev) => [
+      {
+        id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        completed: false,
+        createdAt: Date.now(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleToggleTask = (id: string) => {
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              completed: !t.completed,
+              completedAt: !t.completed ? Date.now() : undefined,
+            }
+          : t,
+      ),
+    );
+  };
+
+  const handleDeleteTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const handleDeleteAlarm = (id: string) => {
+    setAlarms((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const isActiveAudio =
+    speech.status === 'listening' ||
+    speech.status === 'responding' ||
+    speech.status === 'processing';
+
+  const displayStatus = pendingConfirmation
+    ? 'awaiting-confirmation'
+    : speech.status;
+
+  const handleMicToggle = () => {
+    if (speech.status === 'listening') {
+      speech.stopListening();
+    } else if (speech.status === 'responding') {
+      speech.stopAll();
+    } else {
+      speech.startListening();
+    }
+  };
+
+  const handleUpdateSettings = (patch: Partial<NovaSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleReplayReply = (item: CommandHistoryItem) => {
+    speech.speak(item.reply, item.language);
+  };
+
+  const handleTestVoice = () => {
+    const sample =
+      settings.language === 'hi-IN'
+        ? 'नमस्ते, मैं नोवा हूँ। आपकी आवाज़ सेटिंग तैयार है।'
+        : settings.language === 'en-IN'
+          ? 'Namaste, main NOVA hoon. Aapki voice setting ready hai.'
+          : 'Hello, I am NOVA. Your speech output is ready.';
+    speech.speak(sample, settings.language);
+  };
+
+  const handleDeleteHistoryItem = (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    setLatestEntry((prev) => (prev?.id === id ? null : prev));
+  };
+
+  const handleClearHistory = () => {
+    setHistory([]);
+    setLatestEntry(null);
+  };
+
+  const renderMobileIcon = (id: NavTab) => {
+    if (id === 'assistant') return <Mic className="w-5 h-5" />;
+    if (id === 'history') return <History className="w-5 h-5" />;
+    if (id === 'android') return <Code2 className="w-5 h-5" />;
+    return <Settings className="w-5 h-5" />;
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 transition-colors duration-200">
+      <header className="sticky top-0 z-30 h-16 bg-slate-50/90 dark:bg-[#0B0F17]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            onClick={() => setActiveTab('assistant')}
+            className="flex items-center gap-2.5 text-lg font-display font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg"
+          >
+            <NovaLogo className="w-7 h-7" />
+            <span>NOVA</span>
+          </button>
+
+          <nav
+            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            aria-label="Primary navigation"
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-sm ${
+                    active
+                      ? 'border-sky-500 text-slate-900 dark:text-white'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={speech.stopAll}
+              disabled={!isActiveAudio}
+              className={`min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                isActiveAudio
+                  ? 'bg-red-600 hover:bg-red-500 text-white'
+                  : 'bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default'
+              }`}
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>Stop audio</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-12">
+        {activeTab === 'assistant' && (
+          <AssistantView
+            status={displayStatus}
+            permission={speech.permission}
+            language={settings.language}
+            theme={settings.theme}
+            speechSupported={speech.speechSupported}
+            ttsSupported={speech.ttsSupported}
+            interimTranscript={speech.interimTranscript}
+            errorMessage={speech.errorMessage}
+            latestEntry={latestEntry}
+            recentHistory={history.slice(0, 4)}
+            tasks={tasks}
+            alarms={alarms}
+            pendingConfirmation={pendingConfirmation}
+            sampleWaveform={speech.sampleWaveform}
+            onMicToggle={handleMicToggle}
+            onSubmitText={(text) => executeCommand(text, 'text')}
+            onReplayReply={handleReplayReply}
+            onRequestPermission={speech.requestPermission}
+            onLanguageChange={(language) => handleUpdateSettings({ language })}
+            onConfirmAction={handleConfirmAction}
+            onCancelConfirmation={handleCancelConfirmation}
+            onAddTask={handleAddTaskDirect}
+            onToggleTask={handleToggleTask}
+            onDeleteTask={handleDeleteTask}
+            onDeleteAlarm={handleDeleteAlarm}
+            onOpenHistory={() => setActiveTab('history')}
+            onOpenAndroid={() => setActiveTab('android')}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <HistoryView
+            history={history}
+            ttsSupported={speech.ttsSupported}
+            onReplayReply={handleReplayReply}
+            onRerunCommand={(cmd) => executeCommand(cmd, 'text')}
+            onDeleteItem={handleDeleteHistoryItem}
+            onClearAll={handleClearHistory}
+            onGoToAssistant={() => setActiveTab('assistant')}
+          />
+        )}
+
+        {activeTab === 'android' && <AndroidCodeView />}
+
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={settings}
+            permission={speech.permission}
+            voices={speech.voices}
+            ttsSupported={speech.ttsSupported}
+            onUpdateSettings={handleUpdateSettings}
+            onTestVoice={handleTestVoice}
+            onRequestPermission={speech.requestPermission}
+          />
+        )}
+      </main>
+
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 items-center"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                active
+                  ? 'text-sky-600 dark:text-sky-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {renderMobileIcon(item.id)}
+              <span className="truncate max-w-[76px]">
+                {item.id === 'android' ? 'Android' : item.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

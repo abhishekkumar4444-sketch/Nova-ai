@@ -1,0 +1,6 @@
+{
+  "name": "NOVA Voice Assistant",
+  "description": "Part 1 push-to-talk voice assistant for Hindi, Hinglish, and English commands with live speech recognition, spoken replies, command history, and native Android Kotlin starter code.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
