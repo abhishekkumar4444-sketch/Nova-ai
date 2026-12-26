@@ -18,17 +18,14 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * Custom Capacitor plugin exposing Part 4 + Part 5 service and emergency listening controls:
- * - startService
- * - stopService
- * - stopListening
- * - getServiceStatus
- * - getListeningStatus
- * - setListeningState
+ * Custom Capacitor plugin exposing Part 4 + Part 5 + Part 7 controls:
+ * - startService / stopService / getServiceStatus
+ * - stopListening / getListeningStatus / setListeningState
+ * - startBackgroundWakeWord / stopBackgroundWakeWord / getCompatibilityStatus
  * - openAppSettings
  *
- * Emits "assistantStatusChanged" whenever native notification actions or lifecycle
- * changes alter running, listening, or emergencyStopped state.
+ * Emits "assistantStatusChanged" whenever native notification actions, lifecycle
+ * visibility changes, or wake-word/memory events update state.
  */
 @CapacitorPlugin(
     name = "NovaAssistantService",
@@ -47,8 +44,23 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
 
     @Override
     public void load() {
-        NovaAssistantService.ensureChannel(getContext());
+        NovaAssistantService.ensureChannels(getContext());
         NovaAssistantService.setStatusListener(this);
+        AudioSessionController.setAppInForeground(true);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        AudioSessionController.setAppInForeground(true);
+        NovaAssistantService.clearForegroundFallbackPrompt(getContext());
+        notifyListeners("assistantStatusChanged", buildStatusObject(null), true);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        AudioSessionController.setAppInForeground(false);
+        super.handleOnPause();
     }
 
     @Override
@@ -69,6 +81,11 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
 
     @PluginMethod
     public void getListeningStatus(PluginCall call) {
+        call.resolve(buildStatusObject(null));
+    }
+
+    @PluginMethod
+    public void getCompatibilityStatus(PluginCall call) {
         call.resolve(buildStatusObject(null));
     }
 
@@ -99,22 +116,66 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
     public void startService(PluginCall call) {
         NovaAssistantService.clearLastError();
 
-        // Step 1: Microphone permission is mandatory before microphone foreground service.
         if (getPermissionState("microphone") != PermissionState.GRANTED ||
             !NovaAssistantService.hasMicrophonePermission(getContext())) {
             requestPermissionForAlias("microphone", call, "microphonePermissionCallback");
             return;
         }
 
-        // Step 2: On Android 13+, request notification permission if still in prompt state
-        // so the ongoing service notification with Stop controls is visible.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             getPermissionState("notifications") == PermissionState.PROMPT) {
             requestPermissionForAlias("notifications", call, "notificationsThenStartCallback");
             return;
         }
 
-        launchForegroundService(call);
+        launchServiceAction(call, NovaAssistantService.ACTION_START);
+    }
+
+    @PluginMethod
+    public void startBackgroundWakeWord(PluginCall call) {
+        NovaAssistantService.clearLastError();
+
+        if (getPermissionState("microphone") != PermissionState.GRANTED ||
+            !NovaAssistantService.hasMicrophonePermission(getContext())) {
+            requestPermissionForAlias("microphone", call, "micForBackgroundWakeWordCallback");
+            return;
+        }
+
+        WakeWordConfig.ModelInspection inspection = WakeWordConfig.inspectModels(getContext());
+        if (!inspection.modelReady) {
+            JSObject result = buildStatusObject(inspection.detail);
+            result.put("started", false);
+            result.put("backgroundWakeWordEnabled", false);
+            result.put("backgroundWakeWordState", NovaAssistantService.STATE_ERROR);
+            call.resolve(result);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            getPermissionState("notifications") == PermissionState.PROMPT) {
+            requestPermissionForAlias("notifications", call, "notificationsThenBgWakeWordCallback");
+            return;
+        }
+
+        launchServiceAction(call, NovaAssistantService.ACTION_START_BG_WAKE_WORD);
+    }
+
+    @PluginMethod
+    public void stopBackgroundWakeWord(PluginCall call) {
+        try {
+            Intent intent = new Intent(getContext(), NovaAssistantService.class);
+            intent.setAction(NovaAssistantService.ACTION_STOP_BG_WAKE_WORD);
+            getContext().startService(intent);
+        } catch (Exception ignored) {
+            // Safe if service is not running
+            WakeWordManager.stopImmediately(getContext(), "Background wake-word stopped.");
+        }
+
+        JSObject result = buildStatusObject("Background wake-word stopped.");
+        result.put("backgroundWakeWordEnabled", false);
+        result.put("backgroundWakeWordState", NovaAssistantService.STATE_STOPPED);
+        notifyListeners("assistantStatusChanged", result, true);
+        call.resolve(result);
     }
 
     @PermissionCallback
@@ -135,24 +196,53 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
             return;
         }
 
-        launchForegroundService(call);
+        launchServiceAction(call, NovaAssistantService.ACTION_START);
+    }
+
+    @PermissionCallback
+    private void micForBackgroundWakeWordCallback(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED ||
+            !NovaAssistantService.hasMicrophonePermission(getContext())) {
+            JSObject result = buildStatusObject(
+                "Microphone permission denied. Background wake-word requires Microphone access."
+            );
+            result.put("started", false);
+            result.put("backgroundWakeWordState", NovaAssistantService.STATE_ERROR);
+            call.resolve(result);
+            return;
+        }
+
+        WakeWordConfig.ModelInspection inspection = WakeWordConfig.inspectModels(getContext());
+        if (!inspection.modelReady) {
+            JSObject result = buildStatusObject(inspection.detail);
+            result.put("started", false);
+            result.put("backgroundWakeWordState", NovaAssistantService.STATE_ERROR);
+            call.resolve(result);
+            return;
+        }
+
+        launchServiceAction(call, NovaAssistantService.ACTION_START_BG_WAKE_WORD);
     }
 
     @PermissionCallback
     private void notificationsThenStartCallback(PluginCall call) {
-        launchForegroundService(call);
+        launchServiceAction(call, NovaAssistantService.ACTION_START);
+    }
+
+    @PermissionCallback
+    private void notificationsThenBgWakeWordCallback(PluginCall call) {
+        launchServiceAction(call, NovaAssistantService.ACTION_START_BG_WAKE_WORD);
     }
 
     @PluginMethod
     public void stopService(PluginCall call) {
-        // Safe for repeated stop requests: always release listening state first.
         NovaAssistantService.performEmergencyStopListening(getContext(), "app_stop_service");
         try {
             Intent stopIntent = new Intent(getContext(), NovaAssistantService.class);
             stopIntent.setAction(NovaAssistantService.ACTION_STOP);
             getContext().stopService(stopIntent);
         } catch (Exception ignored) {
-            // Service may already be stopped.
+            // Safe for repeated stops
         }
 
         JSObject result = buildStatusObject(
@@ -160,6 +250,8 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
         );
         result.put("active", false);
         result.put("listening", false);
+        result.put("backgroundWakeWordEnabled", false);
+        result.put("backgroundWakeWordState", NovaAssistantService.STATE_STOPPED);
         result.put("stopped", true);
         notifyListeners("assistantStatusChanged", result, true);
         call.resolve(result);
@@ -178,10 +270,10 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
         }
     }
 
-    private void launchForegroundService(PluginCall call) {
+    private void launchServiceAction(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), NovaAssistantService.class);
-            intent.setAction(NovaAssistantService.ACTION_START);
+            intent.setAction(action);
             ContextCompat.startForegroundService(getContext(), intent);
 
             String note = !NotificationHelper.hasNotificationPermission(getContext())
@@ -191,9 +283,6 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
             JSObject result = buildStatusObject(note);
             result.put("started", true);
             result.put("active", true);
-            result.put("listening", false);
-            result.put("emergencyStopped", false);
-            result.put("serviceState", "service-active");
             if (result.optLong("startedAt", 0L) == 0L) {
                 result.put("startedAt", System.currentTimeMillis());
             }
@@ -237,12 +326,21 @@ public class AssistantServicePlugin extends Plugin implements NovaAssistantServi
         obj.put("listening", listening);
         obj.put("emergencyStopped", emergencyStopped);
         obj.put("serviceState", serviceState);
+        obj.put("backgroundWakeWordEnabled", NovaAssistantService.isBackgroundWakeWordEnabled());
+        obj.put("backgroundWakeWordState", NovaAssistantService.resolveBackgroundWakeWordState());
+        obj.put("audioOwner", AudioSessionController.getActiveOwner());
+        obj.put("deviceLocked", AudioSessionController.isDeviceLocked(getContext()));
+        obj.put("screenInteractive", AudioSessionController.isScreenInteractive(getContext()));
+        obj.put("appInForeground", AudioSessionController.isAppInForeground());
+        obj.put("foregroundFallbackActive", AudioSessionController.isForegroundFallbackActive());
+        obj.put("batteryExemptionRequested", false);
+        obj.put("accessibilityUsed", false);
         obj.put("lastStopReason", NovaAssistantService.getLastStopReason());
         obj.put("startedAt", NovaAssistantService.getStartedAtMs());
         obj.put("sdkInt", Build.VERSION.SDK_INT);
         obj.put("micPermission", resolveMicState());
         obj.put("notificationPermission", resolveNotificationState());
-        obj.put("wakeWordSupported", false);
+        obj.put("wakeWordSupported", WakeWordConfig.inspectModels(getContext()).modelReady);
         obj.put("recordingAudio", false);
         obj.put("foregroundType", "microphone");
 

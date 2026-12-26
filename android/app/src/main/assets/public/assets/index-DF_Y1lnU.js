@@ -11469,24 +11469,6 @@ var History = createLucideIcon("history", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Lock = createLucideIcon("lock", [["rect", {
-	width: "18",
-	height: "11",
-	x: "3",
-	y: "11",
-	rx: "2",
-	ry: "2",
-	key: "1w4ew1"
-}], ["path", {
-	d: "M7 11V7a5 5 0 0 1 10 0v4",
-	key: "fwvmzm"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var MicOff = createLucideIcon("mic-off", [
 	["path", {
 		d: "M12 19v3",
@@ -11788,6 +11770,26 @@ var Trash2 = createLucideIcon("trash-2", [
 	["path", {
 		d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
 		key: "e791ji"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var TriangleAlert = createLucideIcon("triangle-alert", [
+	["path", {
+		d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+		key: "wmoenq"
+	}],
+	["path", {
+		d: "M12 9v4",
+		key: "juzpu7"
+	}],
+	["path", {
+		d: "M12 17h.01",
+		key: "p32p05"
 	}]
 ]);
 /**
@@ -13170,10 +13172,16 @@ var ROADMAP_UPGRADES = [
 		description: "Persistent notification Stop Listening + Stop Service actions, immediate SpeechRecognizer & audio release, callback cancellation, no auto-restart after emergency stop, and live native-to-frontend status sync."
 	},
 	{
-		part: "Part 6–7",
-		title: "Custom “Hey NOVA” Wake-Word Detection",
+		part: "Part 6",
+		title: "Custom “Hey NOVA” Wake-Word Detection (Model Required)",
 		layer: "Native Android",
-		description: "Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet."
+		description: "WakeWordEngine, WakeWordConfig, WakeWordManager, NovaWakeWord plugin, chime, cooldown debounce, anti-overlap lock, and Settings UI are implemented. Not marked complete yet because offline Sherpa-ONNX KWS (.onnx + keywords.txt) or Porcupine (.ppn + AccessKey) model assets are not bundled."
+	},
+	{
+		part: "Part 7",
+		title: "Background Wake-Word Integration & Android Compatibility",
+		layer: "Completed",
+		description: "AudioSessionController single-owner mic lock, Foreground Service background wake-word wiring, screen-off/lock-screen safe fallback notification, low-memory protection, and Android 12–15 compatibility. Live acoustic triggers still require bundling the Part 6 offline model + AAR."
 	},
 	{
 		part: "Part 8",
@@ -13639,9 +13647,9 @@ function handleGreeting(normalized, language) {
 		kind: "greeting",
 		success: true,
 		reply: pickReply(language, {
-			hinglish: "Namaste! Main NOVA hoon. Part 5 mein Emergency Stop Listening, Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.",
-			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 5 में इमरजेंसी स्टॉप लिसनिंग, फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।",
-			english: "Hello! I am NOVA. Part 5 supports Emergency Stop Listening, the Foreground Service, AlarmManager reminders, tasks, and app commands."
+			hinglish: "Namaste! Main NOVA hoon. Part 7 mein background wake-word integration, AudioSessionController aur Android 12–15 compatibility ready hain (offline model abhi required hai).",
+			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 7 में बैकग्राउंड वेक-वर्ड इंटीग्रेशन और एंड्रॉइड 12–15 सुरक्षा तैयार है (ऑफ़लाइन मॉडल आवश्यक है)।",
+			english: "Hello! I am NOVA. Part 7 integrates background wake-word handling, single-owner audio sessions, and Android 12–15 compatibility (offline model files still required)."
 		})
 	};
 }
@@ -13652,9 +13660,9 @@ function handleWakeWordNotice(normalized, language) {
 		success: false,
 		roadmapPart: "Part 6–7",
 		reply: pickReply(language, {
-			hinglish: "Foreground Service aur Emergency Stop ready hain, lekin \"Hey NOVA\" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.",
-			hindi: "फोरग्राउंड सर्विस और इमरजेंसी स्टॉप तैयार हैं, लेकिन \"Hey NOVA\" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।",
-			english: "The Foreground Service and Emergency Stop controls are ready, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7."
+			hinglish: "Background wake-word service ready hai, lekin offline \"Hey NOVA\" model file abhi bundled nahi hai. Screen lock par NOVA safe notification fallback dikhata hai.",
+			hindi: "बैकग्राउंड वेक-वर्ड सर्विस तैयार है, लेकिन ऑफ़लाइन \"Hey NOVA\" मॉडल फ़ाइल अभी शामिल नहीं है।",
+			english: "The background wake-word service integration is ready, but the offline “Hey NOVA” model files are not bundled yet. On locked or minimized devices, NOVA uses a safe tap-to-speak notification fallback."
 		})
 	};
 }
@@ -14485,13 +14493,27 @@ function AndroidCodeView() {
 	});
 }
 // src/components/AssistantServiceCard.tsx
-function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart, onStop, onEmergencyStop, onOpenSettings, compact = false }) {
+function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart, onStop, onEmergencyStop, onToggleBackgroundWakeWord, onManualMicFallback, onOpenSettings, compact = false }) {
 	const isNative = status.platform === "android";
 	const showSettingsLink = isNative && (status.micPermission === "denied" || status.notificationPermission === "denied");
-	const isListening = isListeningNow || status.listening;
-	const displayStateLabel = isListening ? "Listening" : status.active ? "Service Active" : "Idle";
-	const dotClass = isListening ? "bg-sky-500" : status.active ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600";
-	const labelColorClass = isListening ? "text-sky-600 dark:text-sky-400" : status.active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400";
+	const effectiveState = isListeningNow || status.listening ? "command_listening" : status.backgroundWakeWordState;
+	const stateMeta = effectiveState === "command_listening" ? {
+		label: "Command Listening",
+		dot: "bg-sky-500",
+		text: "text-sky-600 dark:text-sky-400"
+	} : effectiveState === "wake_word_active" ? {
+		label: "Wake Word Active",
+		dot: "bg-emerald-500",
+		text: "text-emerald-600 dark:text-emerald-400"
+	} : effectiveState === "error" ? {
+		label: "Error",
+		dot: "bg-red-500",
+		text: "text-red-600 dark:text-red-400"
+	} : {
+		label: "Stopped",
+		dot: "bg-slate-400 dark:bg-slate-600",
+		text: "text-slate-500 dark:text-slate-400"
+	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 		className: `bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl ${compact ? "p-5" : "p-6"}`,
 		children: [
@@ -14501,39 +14523,41 @@ function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart,
 					className: "min-w-0",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 						className: "text-base font-semibold text-slate-900 dark:text-slate-50",
-						children: "Assistant Service & Listening Controls"
+						children: "Background Service & Wake-Word"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
-						children: isNative ? `Android native${status.sdkInt ? ` · API ${status.sdkInt}` : ""} · Type: microphone` : "Web preview · Runs natively inside the Android APK"
+						children: isNative ? `Android${status.sdkInt ? ` · API ${status.sdkInt}` : ""} · Service: ${status.active ? "Active" : "Inactive"} · Audio: ${status.audioOwner}` : "Web preview · Background service runs inside Android APK"
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					"aria-live": "polite",
-					className: `flex items-center gap-1.5 text-xs font-semibold shrink-0 ${labelColorClass}`,
+					className: `flex items-center gap-1.5 text-xs font-semibold shrink-0 ${stateMeta.text}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						"aria-hidden": "true",
-						className: `w-2 h-2 rounded-full ${dotClass}`
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: displayStateLabel })]
+						className: `w-2 h-2 rounded-full ${stateMeta.dot}`
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: stateMeta.label })]
 				})]
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-				className: "mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
-				children: [
-					"The persistent Android notification includes both",
-					" ",
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "font-medium text-slate-900 dark:text-slate-100",
-						children: "Stop Listening"
-					}),
-					" ",
-					"and",
-					" ",
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "font-medium text-slate-900 dark:text-slate-100",
-						children: "Stop Service"
-					}),
-					" ",
-					"while minimized. Wake-word detection (“Hey NOVA”) is not available yet, and NOVA never restarts the microphone after an emergency stop."
-				]
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "text-sm font-medium text-slate-900 dark:text-slate-100",
+						children: "Background wake-word (“Hey NOVA”)"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "text-xs text-slate-500 dark:text-slate-400 mt-0.5",
+						children: status.wakeWordSupported ? "Compatible offline model detected. Pauses automatically before command capture." : "Requires Part 6 offline model in assets/wakeword/. Uses safe notification fallback when minimized."
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					role: "switch",
+					"aria-checked": status.backgroundWakeWordEnabled,
+					disabled: busy,
+					"aria-label": "Toggle background wake-word",
+					onClick: () => onToggleBackgroundWakeWord(!status.backgroundWakeWordEnabled),
+					className: `relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-50 ${status.backgroundWakeWordEnabled ? "bg-sky-600" : "bg-slate-300 dark:bg-slate-700"}`,
+					children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block w-5 h-5 rounded-full bg-white shadow transition-transform duration-150 ${status.backgroundWakeWordEnabled ? "translate-x-6" : "translate-x-1"}` })
+				})]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mt-4 flex flex-wrap items-center gap-2",
@@ -14542,21 +14566,27 @@ function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart,
 						type: "button",
 						onClick: onStart,
 						disabled: busy || status.active,
-						className: "min-h-[42px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-4 h-4 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Start Assistant Service" })]
+						className: "min-h-[40px] px-3.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Start Service" })]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onStop,
 						disabled: busy || !status.active,
-						className: "min-h-[42px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop Service" })]
+						className: "min-h-[40px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 dark:text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3 h-3 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop Service" })]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onEmergencyStop,
-						className: "min-h-[42px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(OctagonX, { className: "w-4 h-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Emergency Stop Listening" })]
+						className: "min-h-[40px] px-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(OctagonX, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Emergency Stop" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onManualMicFallback,
+						className: "min-h-[40px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mic, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Manual mic" })]
 					})
 				]
 			}),
@@ -14565,20 +14595,15 @@ function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart,
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Mic: ", status.micPermission] }),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Notifications: ", status.notificationPermission] }),
+					status.deviceLocked && /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Device locked (prompt fallback)" }),
+					!status.screenInteractive && /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Screen off" }),
+					status.foregroundFallbackActive && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "text-amber-600 dark:text-amber-400 font-medium",
+						children: "Tap notification to speak"
+					}),
 					status.emergencyStopped && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "text-red-600 dark:text-red-400 font-medium",
-						children: "Emergency stop active (tap mic to listen again)"
-					}),
-					status.active && status.startedAt > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-						className: "font-mono tabular-nums",
-						children: [
-							"Started",
-							" ",
-							new Date(status.startedAt).toLocaleTimeString([], {
-								hour: "2-digit",
-								minute: "2-digit"
-							})
-						]
+						children: "Auto-restart blocked"
 					})
 				]
 			}),
@@ -14595,7 +14620,7 @@ function AssistantServiceCard({ status, isListeningNow, busy, feedback, onStart,
 			}),
 			!compact && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Uses immutable PendingIntents, explicit user start only, safe repeated stops, and immediate microphone release with no automatic restart after Emergency Stop." })]
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Android 12–15 compatible: single microphone owner, no lock-screen bypass, no boot auto-start, no hidden accessibility services, and no battery optimization exemption requested. Minimized or screen-off detections post a foreground “Tap to speak” notification." })]
 			})
 		]
 	});
@@ -15003,7 +15028,7 @@ var LANGUAGE_OPTIONS = [
 		label: "English"
 	}
 ];
-function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onEmergencyStop, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
+function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onManualMicFallback, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
 	const [typedCommand, setTypedCommand] = import_react.useState("");
 	const isListening = status === "listening";
 	const isResponding = status === "responding";
@@ -15023,7 +15048,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "flex flex-wrap items-center justify-between gap-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-						children: "Part 5 · Emergency stop, foreground service & voice"
+						children: "Part 7 · Background wake-word integration & Android compatibility"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance",
 						children: "Speak to NOVA"
@@ -15220,6 +15245,8 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					onStart: onStartService,
 					onStop: onStopService,
 					onEmergencyStop,
+					onToggleBackgroundWakeWord,
+					onManualMicFallback,
 					onOpenSettings: onOpenAppSettings,
 					compact: true
 				}),
@@ -15590,6 +15617,156 @@ function NovaLogo({ className = "w-7 h-7" }) {
 		]
 	});
 }
+// src/components/WakeWordCard.tsx
+var STATUS_META = {
+	ready: {
+		label: "Ready",
+		dot: "bg-sky-500",
+		text: "text-sky-600 dark:text-sky-400"
+	},
+	listening: {
+		label: "Listening",
+		dot: "bg-emerald-500",
+		text: "text-emerald-600 dark:text-emerald-400"
+	},
+	stopped: {
+		label: "Stopped",
+		dot: "bg-slate-400 dark:bg-slate-600",
+		text: "text-slate-500 dark:text-slate-400"
+	},
+	error: {
+		label: "Error",
+		dot: "bg-red-500",
+		text: "text-red-600 dark:text-red-400"
+	}
+};
+function WakeWordCard({ status, busy, feedback, onToggle, onSensitivityChange, onTestChime, onManualMicFallback }) {
+	const meta = STATUS_META[status.status] ?? STATUS_META.stopped;
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+		className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-start justify-between gap-4",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
+						children: "“Hey NOVA” wake-word detection"
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+						className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
+						children: [
+							"Engine: ",
+							status.engine === "picovoice-porcupine" ? "Picovoice Porcupine" : "Sherpa-ONNX KWS (offline)",
+							" · ",
+							status.modelReady ? "Model ready" : "Model missing"
+						]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					role: "switch",
+					"aria-checked": status.enabled,
+					disabled: busy,
+					"aria-label": "Toggle Hey NOVA wake-word detection",
+					onClick: () => onToggle(!status.enabled),
+					className: `relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-60 ${status.enabled ? "bg-sky-600" : "bg-slate-300 dark:bg-slate-700"}`,
+					children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block w-5 h-5 rounded-full bg-white shadow transition-transform duration-150 ${status.enabled ? "translate-x-6" : "translate-x-1"}` })
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-center justify-between gap-3 text-xs",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					"aria-live": "polite",
+					className: `flex items-center gap-1.5 font-semibold ${meta.text}`,
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						"aria-hidden": "true",
+						className: `w-2 h-2 rounded-full ${meta.dot}`
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Status: ", meta.label] })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-500 dark:text-slate-400",
+					children: status.platform === "android" ? "Android native" : "Web preview"
+				})]
+			}),
+			!status.modelReady && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 leading-relaxed space-y-1.5",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-1.5 font-semibold",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(TriangleAlert, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Custom offline “Hey NOVA” model required" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+						"No unrestricted continuous SpeechRecognizer restart loop is used. Place Sherpa-ONNX KWS files (no API key required) in",
+						" ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("code", {
+							className: "font-mono text-[11px]",
+							children: "android/app/src/main/assets/wakeword/"
+						}),
+						" ",
+						"or add a Porcupine ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("code", {
+							className: "font-mono text-[11px]",
+							children: ".ppn"
+						}),
+						" ",
+						"file with a secure native AccessKey."
+					] }),
+					status.missingFiles.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+						className: "font-mono text-[11px] opacity-90",
+						children: ["Missing: ", status.missingFiles.join(", ")]
+					})
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center justify-between text-xs text-slate-600 dark:text-slate-400",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+						htmlFor: "wake-word-sensitivity",
+						children: "Detection sensitivity"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "font-mono tabular-nums",
+						children: status.sensitivity.toFixed(2)
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+					id: "wake-word-sensitivity",
+					type: "range",
+					min: .1,
+					max: .9,
+					step: .05,
+					value: status.sensitivity,
+					onChange: (e) => onSensitivityChange(Number(e.target.value)),
+					className: "mt-2 w-full accent-sky-600"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "mt-1 text-[11px] text-slate-500 dark:text-slate-400",
+					children: "Lower reduces false triggers; higher makes “Hey NOVA” easier to trigger."
+				})
+			] }),
+			feedback && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				role: "status",
+				className: "text-xs leading-relaxed text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 rounded-lg px-3 py-2",
+				children: feedback
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex flex-wrap items-center gap-2 pt-1",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					onClick: onManualMicFallback,
+					className: "min-h-[40px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mic, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Manual microphone" })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					onClick: onTestChime,
+					className: "min-h-[40px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Test acknowledgement chime" })]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed",
+				children: "Requires explicit microphone permission. No hidden recording, no audio uploads, no auto-start after reboot, and halts immediately on Emergency Stop."
+			})
+		]
+	});
+}
 // src/components/SettingsView.tsx
 var LANGUAGES = [
 	{
@@ -15608,7 +15785,7 @@ var LANGUAGES = [
 		note: "Standard English recognition"
 	}
 ];
-function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, isListeningNow, serviceBusy, serviceFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onEmergencyStop, onOpenAppSettings }) {
+function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, isListeningNow, serviceBusy, serviceFeedback, wakeWordStatus, wakeWordBusy, wakeWordFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onOpenAppSettings, onToggleWakeWord, onWakeWordSensitivityChange, onTestWakeWordChime, onManualMicFallback }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15776,34 +15953,18 @@ function SettingsView({ settings, permission, voices, ttsSupported, serviceStatu
 					onStart: onStartService,
 					onStop: onStopService,
 					onEmergencyStop,
+					onToggleBackgroundWakeWord,
+					onManualMicFallback,
 					onOpenSettings: onOpenAppSettings
 				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-					className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-start justify-between gap-4",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-start gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-								className: "text-sm font-semibold text-slate-900 dark:text-slate-100",
-								children: "“Hey NOVA” background wake word"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "mt-1 text-xs text-slate-500 dark:text-slate-400",
-								children: "Native Android only · Scheduled for Parts 6–7"
-							})] })]
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							role: "switch",
-							"aria-checked": false,
-							disabled: true,
-							"aria-label": "Wake word detection unavailable in web preview",
-							className: "relative w-12 h-7 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0 cursor-not-allowed opacity-70",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "block w-5 h-5 rounded-full bg-white dark:bg-slate-500 translate-x-1" })
-						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed",
-						children: "Browsers do not allow HTML, CSS, or JavaScript to run continuous background microphone listening. On Android, this switch will control a Foreground Service running an offline wake-word engine with a persistent notification stop button."
-					})]
+				/* @__PURE__ */ import_jsx_runtime.jsx(WakeWordCard, {
+					status: wakeWordStatus,
+					busy: wakeWordBusy,
+					feedback: wakeWordFeedback,
+					onToggle: onToggleWakeWord,
+					onSensitivityChange: onWakeWordSensitivityChange,
+					onTestChime: onTestWakeWordChime,
+					onManualMicFallback
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4",
@@ -16604,7 +16765,7 @@ var CapacitorHttpPluginWeb = class extends WebPlugin {
 registerPlugin("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb() });
 // src/lib/novaRemindersBridge.ts
 var NovaRemindersPlugin = registerPlugin("NovaReminders");
-function isNativeAndroid() {
+function isNativeAndroid$1() {
 	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 function generateUniqueAlarmId() {
@@ -16623,7 +16784,7 @@ function formatReminderDateTime(triggerAt, locale = "en-IN") {
 	})}`;
 }
 async function getReminderPermissionStatus() {
-	if (isNativeAndroid()) try {
+	if (isNativeAndroid$1()) try {
 		return await NovaRemindersPlugin.getPermissionStatus();
 	} catch {
 		return {
@@ -16644,7 +16805,7 @@ async function getReminderPermissionStatus() {
 	};
 }
 async function requestReminderNotificationPermission() {
-	if (isNativeAndroid()) return NovaRemindersPlugin.requestNotificationPermission();
+	if (isNativeAndroid$1()) return NovaRemindersPlugin.requestNotificationPermission();
 	if (typeof window === "undefined" || !("Notification" in window)) return {
 		notifications: "unsupported",
 		exactAlarms: false
@@ -16663,7 +16824,7 @@ async function requestReminderNotificationPermission() {
 	}
 }
 async function openExactAlarmSettings() {
-	if (!isNativeAndroid()) return false;
+	if (!isNativeAndroid$1()) return false;
 	try {
 		const res = await NovaRemindersPlugin.openExactAlarmSettings();
 		return Boolean(res.opened);
@@ -16679,7 +16840,7 @@ async function scheduleNativeReminder(alarm) {
 		alarmId,
 		error: "Reminder time must be in the future."
 	};
-	if (!isNativeAndroid()) return {
+	if (!isNativeAndroid$1()) return {
 		scheduled: true,
 		exact: false,
 		alarmId
@@ -16707,7 +16868,7 @@ async function scheduleNativeReminder(alarm) {
 	}
 }
 async function updateNativeReminder(alarm) {
-	if (!isNativeAndroid()) return scheduleNativeReminder(alarm);
+	if (!isNativeAndroid$1()) return scheduleNativeReminder(alarm);
 	try {
 		const res = await NovaRemindersPlugin.updateReminder({
 			id: alarm.id,
@@ -16731,7 +16892,7 @@ async function updateNativeReminder(alarm) {
 	}
 }
 async function cancelNativeReminder(id, alarmId) {
-	if (!isNativeAndroid()) return;
+	if (!isNativeAndroid$1()) return;
 	try {
 		await NovaRemindersPlugin.cancelReminder({
 			id,
@@ -16740,7 +16901,7 @@ async function cancelNativeReminder(id, alarmId) {
 	} catch {}
 }
 async function completeNativeReminder(id, completed) {
-	if (!isNativeAndroid()) return;
+	if (!isNativeAndroid$1()) return;
 	try {
 		await NovaRemindersPlugin.completeReminder({
 			id,
@@ -16750,7 +16911,7 @@ async function completeNativeReminder(id, completed) {
 }
 async function snoozeNativeReminder(id, minutes = 10) {
 	const fallbackTrigger = Date.now() + minutes * 60 * 1e3;
-	if (!isNativeAndroid()) return {
+	if (!isNativeAndroid$1()) return {
 		snoozed: true,
 		exact: false,
 		triggerAt: fallbackTrigger
@@ -16769,7 +16930,7 @@ async function snoozeNativeReminder(id, minutes = 10) {
 	}
 }
 async function fetchNativeReminders(locale = "en-IN") {
-	if (!isNativeAndroid()) return null;
+	if (!isNativeAndroid$1()) return null;
 	try {
 		return ((await NovaRemindersPlugin.getReminders()).reminders ?? []).map((item) => ({
 			id: item.id,
@@ -16788,7 +16949,7 @@ async function fetchNativeReminders(locale = "en-IN") {
 	}
 }
 async function sendTestNotification() {
-	if (isNativeAndroid()) try {
+	if (isNativeAndroid$1()) try {
 		return await NovaRemindersPlugin.sendTestNotification();
 	} catch (err) {
 		return {
@@ -16819,22 +16980,33 @@ var NovaAssistantServiceNative = registerPlugin("NovaAssistantService");
 function isNativeAndroidPlatform() {
 	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
-function normalizeStatus(payload, fallbackPlatform) {
+function normalizeStatus$1(payload, fallbackPlatform) {
 	const active = Boolean(payload.active);
 	const listening = Boolean(payload.listening);
 	const serviceState = payload.serviceState ?? (listening ? "listening" : active ? "service-active" : "idle");
+	const bgEnabled = Boolean(payload.backgroundWakeWordEnabled);
+	const bgState = payload.backgroundWakeWordState ?? (listening ? "command_listening" : bgEnabled ? "wake_word_active" : "stopped");
 	return {
 		platform: payload.platform ?? fallbackPlatform,
 		active,
 		listening,
 		emergencyStopped: Boolean(payload.emergencyStopped),
 		serviceState,
+		backgroundWakeWordEnabled: bgEnabled,
+		backgroundWakeWordState: bgState,
+		audioOwner: payload.audioOwner ?? (listening ? "command" : bgEnabled ? "wake_word" : "none"),
+		deviceLocked: Boolean(payload.deviceLocked),
+		screenInteractive: payload.screenInteractive ?? true,
+		appInForeground: payload.appInForeground ?? true,
+		foregroundFallbackActive: Boolean(payload.foregroundFallbackActive),
+		batteryExemptionRequested: false,
+		accessibilityUsed: false,
 		lastStopReason: payload.lastStopReason ?? "",
 		startedAt: typeof payload.startedAt === "number" ? payload.startedAt : 0,
 		sdkInt: payload.sdkInt,
 		micPermission: payload.micPermission ?? "prompt",
 		notificationPermission: payload.notificationPermission ?? "prompt",
-		wakeWordSupported: false,
+		wakeWordSupported: Boolean(payload.wakeWordSupported),
 		recordingAudio: false,
 		foregroundType: "microphone",
 		message: payload.message
@@ -16849,6 +17021,15 @@ function webFallbackStatus(overrides = {}) {
 		listening,
 		emergencyStopped: overrides.emergencyStopped ?? false,
 		serviceState: listening ? "listening" : active ? "service-active" : "idle",
+		backgroundWakeWordEnabled: false,
+		backgroundWakeWordState: overrides.backgroundWakeWordState ?? "stopped",
+		audioOwner: "none",
+		deviceLocked: false,
+		screenInteractive: true,
+		appInForeground: true,
+		foregroundFallbackActive: false,
+		batteryExemptionRequested: false,
+		accessibilityUsed: false,
 		lastStopReason: overrides.lastStopReason ?? "",
 		startedAt: 0,
 		micPermission: "prompt",
@@ -16861,10 +17042,10 @@ function webFallbackStatus(overrides = {}) {
 }
 async function getNativeListeningStatus() {
 	if (isNativeAndroidPlatform()) try {
-		return normalizeStatus(await NovaAssistantServiceNative.getListeningStatus(), "android");
+		return normalizeStatus$1(await NovaAssistantServiceNative.getListeningStatus(), "android");
 	} catch (err) {
 		return {
-			...webFallbackStatus(),
+			...webFallbackStatus({ backgroundWakeWordState: "error" }),
 			platform: "android",
 			notificationPermission: "prompt",
 			message: err instanceof Error ? err.message : "Unable to read native listening status."
@@ -16874,10 +17055,10 @@ async function getNativeListeningStatus() {
 }
 async function startAssistantService() {
 	if (isNativeAndroidPlatform()) try {
-		return normalizeStatus(await NovaAssistantServiceNative.startService(), "android");
+		return normalizeStatus$1(await NovaAssistantServiceNative.startService(), "android");
 	} catch (err) {
 		return {
-			...webFallbackStatus(),
+			...webFallbackStatus({ backgroundWakeWordState: "error" }),
 			platform: "android",
 			notificationPermission: "prompt",
 			message: err instanceof Error ? err.message : "Unable to start the Android foreground service."
@@ -16885,40 +17066,78 @@ async function startAssistantService() {
 	}
 	return webFallbackStatus({ message: "Web preview cannot start a native Android Foreground Service or persistent notification. Install the Android APK built by GitHub Actions to test it on-device." });
 }
-async function stopAssistantService() {
+async function startBackgroundWakeWord() {
 	if (isNativeAndroidPlatform()) try {
-		return normalizeStatus(await NovaAssistantServiceNative.stopService(), "android");
+		return normalizeStatus$1(await NovaAssistantServiceNative.startBackgroundWakeWord(), "android");
 	} catch (err) {
 		return {
-			...webFallbackStatus(),
+			...webFallbackStatus({ backgroundWakeWordState: "error" }),
 			platform: "android",
 			notificationPermission: "prompt",
-			emergencyStopped: true,
-			lastStopReason: "error_fallback",
+			message: err instanceof Error ? err.message : "Unable to start background wake-word."
+		};
+	}
+	return webFallbackStatus({
+		backgroundWakeWordState: "error",
+		message: "Background wake-word detection runs only on Android with a compatible Part 6 offline model bundled in assets/wakeword/. Use the manual microphone fallback here."
+	});
+}
+async function stopBackgroundWakeWord() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus$1(await NovaAssistantServiceNative.stopBackgroundWakeWord(), "android");
+	} catch {
+		return {
+			...webFallbackStatus({ backgroundWakeWordState: "stopped" }),
+			platform: "android",
+			notificationPermission: "prompt",
+			message: "Background wake-word stopped."
+		};
+	}
+	return webFallbackStatus({
+		backgroundWakeWordState: "stopped",
+		message: "Background wake-word stopped."
+	});
+}
+async function stopAssistantService() {
+	if (isNativeAndroidPlatform()) try {
+		return normalizeStatus$1(await NovaAssistantServiceNative.stopService(), "android");
+	} catch (err) {
+		return {
+			...webFallbackStatus({
+				emergencyStopped: true,
+				backgroundWakeWordState: "stopped",
+				lastStopReason: "error_fallback"
+			}),
+			platform: "android",
+			notificationPermission: "prompt",
 			message: err instanceof Error ? err.message : "Unable to stop the Android foreground service."
 		};
 	}
 	return webFallbackStatus({
 		emergencyStopped: true,
+		backgroundWakeWordState: "stopped",
 		lastStopReason: "app_stop_service",
 		message: "Service is inactive. Audio processing stopped."
 	});
 }
 async function stopNativeListening() {
 	if (isNativeAndroidPlatform()) try {
-		return normalizeStatus(await NovaAssistantServiceNative.stopListening(), "android");
+		return normalizeStatus$1(await NovaAssistantServiceNative.stopListening(), "android");
 	} catch (err) {
 		return {
-			...webFallbackStatus(),
+			...webFallbackStatus({
+				emergencyStopped: true,
+				backgroundWakeWordState: "stopped",
+				lastStopReason: "error_fallback"
+			}),
 			platform: "android",
 			notificationPermission: "prompt",
-			emergencyStopped: true,
-			lastStopReason: "error_fallback",
 			message: err instanceof Error ? err.message : "Unable to reach native stopListening."
 		};
 	}
 	return webFallbackStatus({
 		emergencyStopped: true,
+		backgroundWakeWordState: "stopped",
 		lastStopReason: "app_emergency_stop",
 		message: "Emergency stop complete. Microphone released and auto-restart prevented."
 	});
@@ -16926,7 +17145,7 @@ async function stopNativeListening() {
 async function syncNativeListeningState(listening) {
 	if (!isNativeAndroidPlatform()) return null;
 	try {
-		return normalizeStatus(await NovaAssistantServiceNative.setListeningState({ listening }), "android");
+		return normalizeStatus$1(await NovaAssistantServiceNative.setListeningState({ listening }), "android");
 	} catch {
 		return null;
 	}
@@ -16934,7 +17153,7 @@ async function syncNativeListeningState(listening) {
 async function subscribeToServiceStatus(onStatus) {
 	if (!isNativeAndroidPlatform()) return () => {};
 	try {
-		const handle = await NovaAssistantServiceNative.addListener("assistantStatusChanged", (data) => onStatus(normalizeStatus(data, "android")));
+		const handle = await NovaAssistantServiceNative.addListener("assistantStatusChanged", (data) => onStatus(normalizeStatus$1(data, "android")));
 		return () => {
 			handle.remove();
 		};
@@ -16950,6 +17169,158 @@ async function openAssistantAppSettings() {
 	} catch {
 		return false;
 	}
+}
+// src/lib/novaWakeWordBridge.ts
+var NovaWakeWordNative = registerPlugin("NovaWakeWord");
+var DEFAULT_MISSING_FILES = [
+	"encoder.int8.onnx (or encoder.onnx)",
+	"decoder.onnx",
+	"joiner.int8.onnx (or joiner.onnx)",
+	"tokens.txt",
+	"keywords.txt"
+];
+function isNativeAndroid() {
+	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+function clampSensitivity(value) {
+	if (!Number.isFinite(value)) return .5;
+	return Math.min(.9, Math.max(.1, Number(value.toFixed(2))));
+}
+function normalizeStatus(payload, fallbackPlatform) {
+	return {
+		platform: payload.platform ?? fallbackPlatform,
+		engine: payload.engine ?? "sherpa-onnx-kws",
+		wakePhrase: payload.wakePhrase ?? "Hey NOVA",
+		status: payload.status ?? "stopped",
+		enabled: Boolean(payload.enabled),
+		modelReady: Boolean(payload.modelReady),
+		missingFiles: Array.isArray(payload.missingFiles) ? payload.missingFiles : [],
+		sensitivity: clampSensitivity(payload.sensitivity ?? .5),
+		commandSessionActive: Boolean(payload.commandSessionActive),
+		lastDetectionAt: typeof payload.lastDetectionAt === "number" ? payload.lastDetectionAt : 0,
+		sdkInt: payload.sdkInt,
+		micPermission: payload.micPermission ?? "prompt",
+		message: payload.message
+	};
+}
+var webSensitivity = .5;
+function webFallback(overrides = {}) {
+	return {
+		platform: "web",
+		engine: "sherpa-onnx-kws",
+		wakePhrase: "Hey NOVA",
+		status: overrides.status ?? "stopped",
+		enabled: false,
+		modelReady: false,
+		missingFiles: DEFAULT_MISSING_FILES,
+		sensitivity: webSensitivity,
+		commandSessionActive: false,
+		lastDetectionAt: 0,
+		micPermission: "prompt",
+		message: overrides.message ?? "Offline “Hey NOVA” detection runs natively on Android with bundled model files. Use the manual microphone button here."
+	};
+}
+async function getWakeWordStatus() {
+	if (isNativeAndroid()) try {
+		return normalizeStatus(await NovaWakeWordNative.getWakeWordStatus(), "android");
+	} catch (err) {
+		return {
+			...webFallback({ status: "error" }),
+			platform: "android",
+			message: err instanceof Error ? err.message : "Unable to read native wake-word status."
+		};
+	}
+	return webFallback();
+}
+async function startWakeWord() {
+	if (isNativeAndroid()) try {
+		return normalizeStatus(await NovaWakeWordNative.startWakeWord(), "android");
+	} catch (err) {
+		return {
+			...webFallback({ status: "error" }),
+			platform: "android",
+			message: err instanceof Error ? err.message : "Unable to start wake-word detection."
+		};
+	}
+	return webFallback({
+		status: "error",
+		message: "Browser preview cannot run offline “Hey NOVA” wake-word detection. Bundle the Sherpa-ONNX KWS model (or Porcupine .ppn) in Android assets/wakeword/, or use Push-to-Talk."
+	});
+}
+async function stopWakeWord() {
+	if (isNativeAndroid()) try {
+		return normalizeStatus(await NovaWakeWordNative.stopWakeWord(), "android");
+	} catch {
+		return {
+			...webFallback({ status: "stopped" }),
+			platform: "android",
+			message: "Wake-word detection stopped."
+		};
+	}
+	return webFallback({
+		status: "stopped",
+		message: "Wake-word detection stopped."
+	});
+}
+async function setWakeWordSensitivity(sensitivity) {
+	const clamped = clampSensitivity(sensitivity);
+	webSensitivity = clamped;
+	if (isNativeAndroid()) try {
+		return normalizeStatus(await NovaWakeWordNative.setWakeWordSensitivity({ sensitivity: clamped }), "android");
+	} catch {
+		return {
+			...webFallback({ sensitivity: clamped }),
+			platform: "android"
+		};
+	}
+	return webFallback({ sensitivity: clamped });
+}
+async function setWakeWordCommandActive(active) {
+	if (!isNativeAndroid()) return;
+	try {
+		await NovaWakeWordNative.setCommandSessionActive({ active });
+	} catch {}
+}
+async function playWakeWordChime() {
+	if (isNativeAndroid()) try {
+		await NovaWakeWordNative.playAcknowledgementSound();
+		return;
+	} catch {}
+	if (typeof window === "undefined") return;
+	try {
+		const AudioCtx = window.AudioContext || window.webkitAudioContext;
+		if (!AudioCtx) return;
+		const ctx = new AudioCtx();
+		const osc = ctx.createOscillator();
+		const gain = ctx.createGain();
+		osc.type = "sine";
+		osc.frequency.setValueAtTime(660, ctx.currentTime);
+		osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + .12);
+		gain.gain.setValueAtTime(.08, ctx.currentTime);
+		gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .18);
+		osc.connect(gain);
+		gain.connect(ctx.destination);
+		osc.start();
+		osc.stop(ctx.currentTime + .19);
+		window.setTimeout(() => void ctx.close().catch(() => {}), 260);
+	} catch {}
+}
+async function subscribeToWakeWordEvents(handlers) {
+	if (!isNativeAndroid()) return () => {};
+	const removers = [];
+	try {
+		const h1 = await NovaWakeWordNative.addListener("wakeWordDetected", (ev) => {
+			handlers.onDetected(ev);
+		});
+		removers.push(() => void h1.remove());
+		const h2 = await NovaWakeWordNative.addListener("wakeWordStatusChanged", (data) => {
+			handlers.onStatusChanged(normalizeStatus(data, "android"));
+		});
+		removers.push(() => void h2.remove());
+	} catch {}
+	return () => {
+		removers.forEach((fn) => fn());
+	};
 }
 // src/lib/storage.ts
 var HISTORY_KEY = "nova_part1_history_v1";
@@ -17062,7 +17433,7 @@ function App() {
 	const [latestEntry, setLatestEntry] = import_react.useState(null);
 	const [pendingConfirmation, setPendingConfirmation] = import_react.useState(null);
 	const [notificationStatus, setNotificationStatus] = import_react.useState({
-		platform: isNativeAndroid() ? "android" : "web",
+		platform: isNativeAndroid$1() ? "android" : "web",
 		notifications: "prompt",
 		exactAlarms: false
 	});
@@ -17073,16 +17444,46 @@ function App() {
 		listening: false,
 		emergencyStopped: false,
 		serviceState: "idle",
+		backgroundWakeWordEnabled: false,
+		backgroundWakeWordState: "stopped",
+		audioOwner: "none",
+		deviceLocked: false,
+		screenInteractive: true,
+		appInForeground: true,
+		foregroundFallbackActive: false,
 		lastStopReason: "",
 		startedAt: 0,
 		micPermission: "prompt",
 		notificationPermission: isNativeAndroidPlatform() ? "prompt" : "unsupported",
 		wakeWordSupported: false,
 		recordingAudio: false,
-		foregroundType: "microphone"
+		foregroundType: "microphone",
+		batteryExemptionRequested: false,
+		accessibilityUsed: false
 	});
 	const [serviceBusy, setServiceBusy] = import_react.useState(false);
 	const [serviceFeedback, setServiceFeedback] = import_react.useState(null);
+	const [wakeWordStatus, setWakeWordStatus] = import_react.useState({
+		platform: isNativeAndroidPlatform() ? "android" : "web",
+		engine: "sherpa-onnx-kws",
+		wakePhrase: "Hey NOVA",
+		status: "stopped",
+		enabled: false,
+		modelReady: false,
+		missingFiles: [
+			"encoder.int8.onnx (or encoder.onnx)",
+			"decoder.onnx",
+			"joiner.int8.onnx (or joiner.onnx)",
+			"tokens.txt",
+			"keywords.txt"
+		],
+		sensitivity: .5,
+		commandSessionActive: false,
+		lastDetectionAt: 0,
+		micPermission: "prompt"
+	});
+	const [wakeWordBusy, setWakeWordBusy] = import_react.useState(false);
+	const [wakeWordFeedback, setWakeWordFeedback] = import_react.useState(null);
 	import_react.useEffect(() => {
 		document.documentElement.classList.toggle("dark", settings.theme === "dark");
 		saveSettings(settings);
@@ -17097,13 +17498,15 @@ function App() {
 		saveAlarms(alarms);
 	}, [alarms]);
 	const syncNativeState = import_react.useCallback(async () => {
-		const [status, svcStatus, nativeReminders] = await Promise.all([
+		const [status, svcStatus, wwStatus, nativeReminders] = await Promise.all([
 			getReminderPermissionStatus(),
 			getNativeListeningStatus(),
+			getWakeWordStatus(),
 			fetchNativeReminders(settings.language)
 		]);
 		setNotificationStatus(status);
 		setServiceStatus(svcStatus);
+		setWakeWordStatus(wwStatus);
 		if (nativeReminders) setAlarms(nativeReminders);
 	}, [settings.language]);
 	import_react.useEffect(() => {
@@ -17146,6 +17549,37 @@ function App() {
 		if (!serviceStatus.active) return;
 		syncNativeListeningState(speech.status === "listening");
 	}, [serviceStatus.active, speech.status]);
+	import_react.useEffect(() => {
+		setWakeWordCommandActive(speech.status === "listening");
+	}, [speech.status]);
+	const speechStatusRef = import_react.useRef(speech.status);
+	import_react.useEffect(() => {
+		speechStatusRef.current = speech.status;
+	}, [speech.status]);
+	import_react.useEffect(() => {
+		let cleanup;
+		let cancelled = false;
+		subscribeToWakeWordEvents({
+			onDetected: () => {
+				if (cancelled) return;
+				setActiveTab("assistant");
+				setWakeWordFeedback("Detected “Hey NOVA” — starting command recognition.");
+				if (speechStatusRef.current !== "listening") speech.startListening();
+			},
+			onStatusChanged: (next) => {
+				if (cancelled) return;
+				setWakeWordStatus(next);
+				if (next.message) setWakeWordFeedback(next.message);
+			}
+		}).then((unsub) => {
+			if (cancelled) unsub();
+			else cleanup = unsub;
+		});
+		return () => {
+			cancelled = true;
+			cleanup?.();
+		};
+	}, [speech.startListening]);
 	const showTransientNotificationFeedback = import_react.useCallback((msg) => {
 		setNotificationFeedback(msg);
 		window.setTimeout(() => {
@@ -17193,7 +17627,7 @@ function App() {
 						alarmId: outcome.alarmId,
 						exactScheduled: outcome.exact
 					} : item));
-					if (isNativeAndroid() && !outcome.exact) showTransientNotificationFeedback("Reminder scheduled with inexact timing. Enable exact alarms for minute-level accuracy.");
+					if (isNativeAndroid$1() && !outcome.exact) showTransientNotificationFeedback("Reminder scheduled with inexact timing. Enable exact alarms for minute-level accuracy.");
 				}
 			});
 		}
@@ -17365,8 +17799,9 @@ function App() {
 		setServiceBusy(true);
 		speech.emergencyStop();
 		try {
-			const next = await stopAssistantService();
+			const [next, nextWake] = await Promise.all([stopAssistantService(), stopWakeWord()]);
 			setServiceStatus(next);
+			setWakeWordStatus(nextWake);
 			setServiceFeedback(next.message ?? "NOVA Assistant Service stopped. Audio processing ended.");
 		} finally {
 			setServiceBusy(false);
@@ -17376,12 +17811,54 @@ function App() {
 		speech.emergencyStop();
 		setServiceBusy(true);
 		try {
-			const next = await stopNativeListening();
+			const [next, nextWake] = await Promise.all([stopNativeListening(), stopWakeWord()]);
 			setServiceStatus(next);
+			setWakeWordStatus(nextWake);
 			setServiceFeedback(next.message ?? "Emergency stop complete. Microphone released and auto-restart disabled.");
 		} finally {
 			setServiceBusy(false);
 		}
+	};
+	const handleToggleBackgroundWakeWord = async (nextEnabled) => {
+		setServiceBusy(true);
+		try {
+			const next = nextEnabled ? await startBackgroundWakeWord() : await stopBackgroundWakeWord();
+			setServiceStatus(next);
+			setServiceFeedback(next.message ?? (nextEnabled ? next.backgroundWakeWordState === "wake_word_active" ? "Background “Hey NOVA” wake-word monitoring is active with a visible microphone notification." : "Background wake-word monitoring could not be started." : "Background wake-word monitoring stopped."));
+			if (isNativeAndroidPlatform()) {
+				const ww = await getWakeWordStatus();
+				setWakeWordStatus(ww);
+			}
+		} finally {
+			setServiceBusy(false);
+		}
+	};
+	const handleToggleWakeWord = async (nextEnabled) => {
+		setWakeWordBusy(true);
+		try {
+			const res = nextEnabled ? await startWakeWord() : await stopWakeWord();
+			setWakeWordStatus(res);
+			setWakeWordFeedback(res.message ?? null);
+		} finally {
+			setWakeWordBusy(false);
+		}
+	};
+	const handleWakeWordSensitivityChange = (value) => {
+		setWakeWordStatus((prev) => ({
+			...prev,
+			sensitivity: value
+		}));
+		setWakeWordSensitivity(value).then((next) => {
+			setWakeWordStatus(next);
+		});
+	};
+	const handleTestWakeWordChime = () => {
+		playWakeWordChime();
+		setWakeWordFeedback("Played acknowledgement chime.");
+	};
+	const handleManualMicFallback = () => {
+		setActiveTab("assistant");
+		speech.startListening();
 	};
 	const handleOpenAppSettings = () => {
 		openAssistantAppSettings().then((opened) => {
@@ -17454,8 +17931,8 @@ function App() {
 							children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: () => void handleEmergencyStopListening(),
-								disabled: !isActiveAudio && !serviceStatus.listening,
-								className: `min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${isActiveAudio || serviceStatus.listening ? "bg-red-600 hover:bg-red-500 text-white" : "bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default"}`,
+								disabled: !isActiveAudio && !serviceStatus.listening && !serviceStatus.backgroundWakeWordEnabled && serviceStatus.audioOwner === "none",
+								className: `min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${isActiveAudio || serviceStatus.listening || serviceStatus.backgroundWakeWordEnabled || serviceStatus.audioOwner !== "none" ? "bg-red-600 hover:bg-red-500 text-white" : "bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop audio" })]
 							})
 						})
@@ -17505,6 +17982,8 @@ function App() {
 						onStartService: handleStartAssistantService,
 						onStopService: handleStopAssistantService,
 						onEmergencyStop: () => void handleEmergencyStopListening(),
+						onToggleBackgroundWakeWord: (enabled) => void handleToggleBackgroundWakeWord(enabled),
+						onManualMicFallback: handleManualMicFallback,
 						onOpenAppSettings: handleOpenAppSettings,
 						onOpenHistory: () => setActiveTab("history"),
 						onOpenAndroid: () => setActiveTab("android")
@@ -17528,13 +18007,21 @@ function App() {
 						isListeningNow: speech.status === "listening",
 						serviceBusy,
 						serviceFeedback,
+						wakeWordStatus,
+						wakeWordBusy,
+						wakeWordFeedback,
 						onUpdateSettings: handleUpdateSettings,
 						onTestVoice: handleTestVoice,
 						onRequestPermission: speech.requestPermission,
 						onStartService: handleStartAssistantService,
 						onStopService: handleStopAssistantService,
 						onEmergencyStop: () => void handleEmergencyStopListening(),
-						onOpenAppSettings: handleOpenAppSettings
+						onToggleBackgroundWakeWord: (enabled) => void handleToggleBackgroundWakeWord(enabled),
+						onOpenAppSettings: handleOpenAppSettings,
+						onToggleWakeWord: (enabled) => void handleToggleWakeWord(enabled),
+						onWakeWordSensitivityChange: handleWakeWordSensitivityChange,
+						onTestWakeWordChime: handleTestWakeWordChime,
+						onManualMicFallback: handleManualMicFallback
 					})
 				]
 			}),

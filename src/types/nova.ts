@@ -24,12 +24,29 @@ export interface ReminderPermissionStatus {
   exactAlarms: boolean;
 }
 
+export type BackgroundWakeWordState =
+  | 'wake_word_active'
+  | 'command_listening'
+  | 'stopped'
+  | 'error';
+
+export type AudioOwner = 'none' | 'wake_word' | 'command';
+
 export interface AssistantServiceStatus {
   platform: 'android' | 'web';
   active: boolean;
   listening: boolean;
   emergencyStopped: boolean;
   serviceState: 'idle' | 'listening' | 'service-active';
+  backgroundWakeWordEnabled: boolean;
+  backgroundWakeWordState: BackgroundWakeWordState;
+  audioOwner: AudioOwner;
+  deviceLocked: boolean;
+  screenInteractive: boolean;
+  appInForeground: boolean;
+  foregroundFallbackActive: boolean;
+  batteryExemptionRequested: boolean;
+  accessibilityUsed: boolean;
   lastStopReason?: string;
   startedAt: number;
   sdkInt?: number;
@@ -38,6 +55,24 @@ export interface AssistantServiceStatus {
   wakeWordSupported: boolean;
   recordingAudio: boolean;
   foregroundType: 'microphone';
+  message?: string;
+}
+
+export type WakeWordStatusState = 'ready' | 'listening' | 'stopped' | 'error';
+
+export interface WakeWordStatus {
+  platform: 'android' | 'web';
+  engine: 'sherpa-onnx-kws' | 'picovoice-porcupine';
+  wakePhrase: string;
+  status: WakeWordStatusState;
+  enabled: boolean;
+  modelReady: boolean;
+  missingFiles: string[];
+  sensitivity: number;
+  commandSessionActive: boolean;
+  lastDetectionAt: number;
+  sdkInt?: number;
+  micPermission: MicPermissionState;
   message?: string;
 }
 

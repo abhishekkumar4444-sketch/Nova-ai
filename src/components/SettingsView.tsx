@@ -1,11 +1,13 @@
-import { BatteryCharging, Lock, Moon, Shield, Sun, Volume2 } from 'lucide-react';
+import { BatteryCharging, Moon, Shield, Sun, Volume2 } from 'lucide-react';
 import type {
   AssistantLanguage,
   AssistantServiceStatus,
   MicPermissionState,
   NovaSettings,
+  WakeWordStatus,
 } from '../types/nova';
 import { AssistantServiceCard } from './AssistantServiceCard';
+import { WakeWordCard } from './WakeWordCard';
 
 interface SettingsViewProps {
   settings: NovaSettings;
@@ -16,13 +18,21 @@ interface SettingsViewProps {
   isListeningNow: boolean;
   serviceBusy: boolean;
   serviceFeedback: string | null;
+  wakeWordStatus: WakeWordStatus;
+  wakeWordBusy: boolean;
+  wakeWordFeedback: string | null;
   onUpdateSettings: (patch: Partial<NovaSettings>) => void;
   onTestVoice: () => void;
   onRequestPermission: () => void;
   onStartService: () => void;
   onStopService: () => void;
   onEmergencyStop: () => void;
+  onToggleBackgroundWakeWord: (nextEnabled: boolean) => void;
   onOpenAppSettings: () => void;
+  onToggleWakeWord: (nextEnabled: boolean) => void;
+  onWakeWordSensitivityChange: (value: number) => void;
+  onTestWakeWordChime: () => void;
+  onManualMicFallback: () => void;
 }
 
 const LANGUAGES: Array<{
@@ -44,13 +54,21 @@ export function SettingsView({
   isListeningNow,
   serviceBusy,
   serviceFeedback,
+  wakeWordStatus,
+  wakeWordBusy,
+  wakeWordFeedback,
   onUpdateSettings,
   onTestVoice,
   onRequestPermission,
   onStartService,
   onStopService,
   onEmergencyStop,
+  onToggleBackgroundWakeWord,
   onOpenAppSettings,
+  onToggleWakeWord,
+  onWakeWordSensitivityChange,
+  onTestWakeWordChime,
+  onManualMicFallback,
 }: SettingsViewProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -264,40 +282,20 @@ export function SettingsView({
           onStart={onStartService}
           onStop={onStopService}
           onEmergencyStop={onEmergencyStop}
+          onToggleBackgroundWakeWord={onToggleBackgroundWakeWord}
+          onManualMicFallback={onManualMicFallback}
           onOpenSettings={onOpenAppSettings}
         />
 
-        <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Lock className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  “Hey NOVA” background wake word
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Native Android only · Scheduled for Parts 6–7
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={false}
-              disabled
-              aria-label="Wake word detection unavailable in web preview"
-              className="relative w-12 h-7 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0 cursor-not-allowed opacity-70"
-            >
-              <span className="block w-5 h-5 rounded-full bg-white dark:bg-slate-500 translate-x-1" />
-            </button>
-          </div>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Browsers do not allow HTML, CSS, or JavaScript to run continuous
-            background microphone listening. On Android, this switch will control
-            a Foreground Service running an offline wake-word engine with a
-            persistent notification stop button.
-          </p>
-        </section>
+        <WakeWordCard
+          status={wakeWordStatus}
+          busy={wakeWordBusy}
+          feedback={wakeWordFeedback}
+          onToggle={onToggleWakeWord}
+          onSensitivityChange={onWakeWordSensitivityChange}
+          onTestChime={onTestWakeWordChime}
+          onManualMicFallback={onManualMicFallback}
+        />
 
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
           <div className="flex items-start gap-3">

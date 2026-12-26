@@ -33,11 +33,22 @@ import {
   isNativeAndroidPlatform,
   openAssistantAppSettings,
   startAssistantService,
+  startBackgroundWakeWord,
   stopAssistantService,
+  stopBackgroundWakeWord,
   stopNativeListening,
   subscribeToServiceStatus,
   syncNativeListeningState,
 } from './lib/novaServiceBridge';
+import {
+  getWakeWordStatus,
+  playWakeWordChime,
+  setWakeWordCommandActive,
+  setWakeWordSensitivity,
+  startWakeWord,
+  stopWakeWord,
+  subscribeToWakeWordEvents,
+} from './lib/novaWakeWordBridge';
 import {
   loadAlarms,
   loadHistory,
@@ -57,6 +68,7 @@ import type {
   NovaTask,
   PendingConfirmation,
   ReminderPermissionStatus,
+  WakeWordStatus,
 } from './types/nova';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
@@ -90,6 +102,13 @@ export default function App() {
     listening: false,
     emergencyStopped: false,
     serviceState: 'idle',
+    backgroundWakeWordEnabled: false,
+    backgroundWakeWordState: 'stopped',
+    audioOwner: 'none',
+    deviceLocked: false,
+    screenInteractive: true,
+    appInForeground: true,
+    foregroundFallbackActive: false,
     lastStopReason: '',
     startedAt: 0,
     micPermission: 'prompt',
@@ -97,9 +116,32 @@ export default function App() {
     wakeWordSupported: false,
     recordingAudio: false,
     foregroundType: 'microphone',
+    batteryExemptionRequested: false,
+    accessibilityUsed: false,
   });
   const [serviceBusy, setServiceBusy] = useState(false);
   const [serviceFeedback, setServiceFeedback] = useState<string | null>(null);
+  const [wakeWordStatus, setWakeWordStatus] = useState<WakeWordStatus>({
+    platform: isNativeAndroidPlatform() ? 'android' : 'web',
+    engine: 'sherpa-onnx-kws',
+    wakePhrase: 'Hey NOVA',
+    status: 'stopped',
+    enabled: false,
+    modelReady: false,
+    missingFiles: [
+      'encoder.int8.onnx (or encoder.onnx)',
+      'decoder.onnx',
+      'joiner.int8.onnx (or joiner.onnx)',
+      'tokens.txt',
+      'keywords.txt',
+    ],
+    sensitivity: 0.5,
+    commandSessionActive: false,
+    lastDetectionAt: 0,
+    micPermission: 'prompt',
+  });
+  const [wakeWordBusy, setWakeWordBusy] = useState(false);
+  const [wakeWordFeedback, setWakeWordFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
@@ -119,13 +161,15 @@ export default function App() {
   }, [alarms]);
 
   const syncNativeState = useCallback(async () => {
-    const [status, svcStatus, nativeReminders] = await Promise.all([
+    const [status, svcStatus, wwStatus, nativeReminders] = await Promise.all([
       getReminderPermissionStatus(),
       getNativeListeningStatus(),
+      getWakeWordStatus(),
       fetchNativeReminders(settings.language),
     ]);
     setNotificationStatus(status);
     setServiceStatus(svcStatus);
+    setWakeWordStatus(wwStatus);
 
     if (nativeReminders) {
       setAlarms(nativeReminders);
@@ -188,6 +232,45 @@ export default function App() {
     if (!serviceStatus.active) return;
     void syncNativeListeningState(speech.status === 'listening');
   }, [serviceStatus.active, speech.status]);
+
+  // Prevent overlapping microphone sessions between wake-word engine and command recognition.
+  useEffect(() => {
+    void setWakeWordCommandActive(speech.status === 'listening');
+  }, [speech.status]);
+
+  const speechStatusRef = useRef(speech.status);
+  useEffect(() => {
+    speechStatusRef.current = speech.status;
+  }, [speech.status]);
+
+  // Subscribe to native wake-word detection and status events once.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void subscribeToWakeWordEvents({
+      onDetected: () => {
+        if (cancelled) return;
+        setActiveTab('assistant');
+        setWakeWordFeedback('Detected “Hey NOVA” — starting command recognition.');
+        if (speechStatusRef.current !== 'listening') {
+          void speech.startListening();
+        }
+      },
+      onStatusChanged: (next) => {
+        if (cancelled) return;
+        setWakeWordStatus(next);
+        if (next.message) setWakeWordFeedback(next.message);
+      },
+    }).then((unsub) => {
+      if (cancelled) unsub();
+      else cleanup = unsub;
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [speech.startListening]);
 
   const showTransientNotificationFeedback = useCallback((msg: string) => {
     setNotificationFeedback(msg);
@@ -520,8 +603,12 @@ export default function App() {
     setServiceBusy(true);
     speech.emergencyStop();
     try {
-      const next = await stopAssistantService();
+      const [next, nextWake] = await Promise.all([
+        stopAssistantService(),
+        stopWakeWord(),
+      ]);
       setServiceStatus(next);
+      setWakeWordStatus(nextWake);
       setServiceFeedback(
         next.message ?? 'NOVA Assistant Service stopped. Audio processing ended.',
       );
@@ -531,12 +618,16 @@ export default function App() {
   };
 
   const handleEmergencyStopListening = async () => {
-    // Immediately abort mic, SpeechRecognizer, TTS, and pending callbacks synchronously.
+    // Immediately abort mic, SpeechRecognizer, TTS, wake-word, and pending callbacks.
     speech.emergencyStop();
     setServiceBusy(true);
     try {
-      const next = await stopNativeListening();
+      const [next, nextWake] = await Promise.all([
+        stopNativeListening(),
+        stopWakeWord(),
+      ]);
       setServiceStatus(next);
+      setWakeWordStatus(nextWake);
       setServiceFeedback(
         next.message ??
           'Emergency stop complete. Microphone released and auto-restart disabled.',
@@ -544,6 +635,58 @@ export default function App() {
     } finally {
       setServiceBusy(false);
     }
+  };
+
+  const handleToggleBackgroundWakeWord = async (nextEnabled: boolean) => {
+    setServiceBusy(true);
+    try {
+      const next = nextEnabled
+        ? await startBackgroundWakeWord()
+        : await stopBackgroundWakeWord();
+      setServiceStatus(next);
+      setServiceFeedback(
+        next.message ??
+          (nextEnabled
+            ? next.backgroundWakeWordState === 'wake_word_active'
+              ? 'Background “Hey NOVA” wake-word monitoring is active with a visible microphone notification.'
+              : 'Background wake-word monitoring could not be started.'
+            : 'Background wake-word monitoring stopped.'),
+      );
+      if (isNativeAndroidPlatform()) {
+        const ww = await getWakeWordStatus();
+        setWakeWordStatus(ww);
+      }
+    } finally {
+      setServiceBusy(false);
+    }
+  };
+
+  const handleToggleWakeWord = async (nextEnabled: boolean) => {
+    setWakeWordBusy(true);
+    try {
+      const res = nextEnabled ? await startWakeWord() : await stopWakeWord();
+      setWakeWordStatus(res);
+      setWakeWordFeedback(res.message ?? null);
+    } finally {
+      setWakeWordBusy(false);
+    }
+  };
+
+  const handleWakeWordSensitivityChange = (value: number) => {
+    setWakeWordStatus((prev) => ({ ...prev, sensitivity: value }));
+    void setWakeWordSensitivity(value).then((next) => {
+      setWakeWordStatus(next);
+    });
+  };
+
+  const handleTestWakeWordChime = () => {
+    void playWakeWordChime();
+    setWakeWordFeedback('Played acknowledgement chime.');
+  };
+
+  const handleManualMicFallback = () => {
+    setActiveTab('assistant');
+    void speech.startListening();
   };
 
   const handleOpenAppSettings = () => {
@@ -650,9 +793,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => void handleEmergencyStopListening()}
-              disabled={!isActiveAudio && !serviceStatus.listening}
+              disabled={
+                !isActiveAudio &&
+                !serviceStatus.listening &&
+                !serviceStatus.backgroundWakeWordEnabled &&
+                serviceStatus.audioOwner === 'none'
+              }
               className={`min-h-[38px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
-                isActiveAudio || serviceStatus.listening
+                isActiveAudio ||
+                serviceStatus.listening ||
+                serviceStatus.backgroundWakeWordEnabled ||
+                serviceStatus.audioOwner !== 'none'
                   ? 'bg-red-600 hover:bg-red-500 text-white'
                   : 'bg-slate-200/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 cursor-default'
               }`}
@@ -706,6 +857,10 @@ export default function App() {
             onStartService={handleStartAssistantService}
             onStopService={handleStopAssistantService}
             onEmergencyStop={() => void handleEmergencyStopListening()}
+            onToggleBackgroundWakeWord={(enabled) =>
+              void handleToggleBackgroundWakeWord(enabled)
+            }
+            onManualMicFallback={handleManualMicFallback}
             onOpenAppSettings={handleOpenAppSettings}
             onOpenHistory={() => setActiveTab('history')}
             onOpenAndroid={() => setActiveTab('android')}
@@ -736,13 +891,23 @@ export default function App() {
             isListeningNow={speech.status === 'listening'}
             serviceBusy={serviceBusy}
             serviceFeedback={serviceFeedback}
+            wakeWordStatus={wakeWordStatus}
+            wakeWordBusy={wakeWordBusy}
+            wakeWordFeedback={wakeWordFeedback}
             onUpdateSettings={handleUpdateSettings}
             onTestVoice={handleTestVoice}
             onRequestPermission={speech.requestPermission}
             onStartService={handleStartAssistantService}
             onStopService={handleStopAssistantService}
             onEmergencyStop={() => void handleEmergencyStopListening()}
+            onToggleBackgroundWakeWord={(enabled) =>
+              void handleToggleBackgroundWakeWord(enabled)
+            }
             onOpenAppSettings={handleOpenAppSettings}
+            onToggleWakeWord={(enabled) => void handleToggleWakeWord(enabled)}
+            onWakeWordSensitivityChange={handleWakeWordSensitivityChange}
+            onTestWakeWordChime={handleTestWakeWordChime}
+            onManualMicFallback={handleManualMicFallback}
           />
         )}
       </main>

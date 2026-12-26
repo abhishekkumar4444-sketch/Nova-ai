@@ -65,6 +65,8 @@ interface AssistantViewProps {
   onStartService: () => void;
   onStopService: () => void;
   onEmergencyStop: () => void;
+  onToggleBackgroundWakeWord: (nextEnabled: boolean) => void;
+  onManualMicFallback: () => void;
   onOpenAppSettings: () => void;
   onOpenHistory: () => void;
   onOpenAndroid: () => void;
@@ -133,6 +135,8 @@ export function AssistantView({
   onStartService,
   onStopService,
   onEmergencyStop,
+  onToggleBackgroundWakeWord,
+  onManualMicFallback,
   onOpenAppSettings,
   onOpenHistory,
   onOpenAndroid,
@@ -158,7 +162,7 @@ export function AssistantView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Part 5 · Emergency stop, foreground service & voice
+                Part 7 · Background wake-word integration & Android compatibility
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
                 Speak to NOVA
@@ -422,6 +426,8 @@ export function AssistantView({
           onStart={onStartService}
           onStop={onStopService}
           onEmergencyStop={onEmergencyStop}
+          onToggleBackgroundWakeWord={onToggleBackgroundWakeWord}
+          onManualMicFallback={onManualMicFallback}
           onOpenSettings={onOpenAppSettings}
           compact
         />

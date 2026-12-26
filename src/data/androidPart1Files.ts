@@ -1432,11 +1432,18 @@ export const ROADMAP_UPGRADES: Array<{
       'Persistent notification Stop Listening + Stop Service actions, immediate SpeechRecognizer & audio release, callback cancellation, no auto-restart after emergency stop, and live native-to-frontend status sync.',
   },
   {
-    part: 'Part 6–7',
-    title: 'Custom “Hey NOVA” Wake-Word Detection',
+    part: 'Part 6',
+    title: 'Custom “Hey NOVA” Wake-Word Detection (Model Required)',
     layer: 'Native Android',
     description:
-      'Attach an offline wake-word engine (Porcupine, openWakeWord, or Sherpa-ONNX) — wake-word detection is NOT active yet.',
+      'WakeWordEngine, WakeWordConfig, WakeWordManager, NovaWakeWord plugin, chime, cooldown debounce, anti-overlap lock, and Settings UI are implemented. Not marked complete yet because offline Sherpa-ONNX KWS (.onnx + keywords.txt) or Porcupine (.ppn + AccessKey) model assets are not bundled.',
+  },
+  {
+    part: 'Part 7',
+    title: 'Background Wake-Word Integration & Android Compatibility',
+    layer: 'Completed',
+    description:
+      'AudioSessionController single-owner mic lock, Foreground Service background wake-word wiring, screen-off/lock-screen safe fallback notification, low-memory protection, and Android 12–15 compatibility. Live acoustic triggers still require bundling the Part 6 offline model + AAR.',
   },
   {
     part: 'Part 8',

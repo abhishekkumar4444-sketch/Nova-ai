@@ -6,8 +6,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
@@ -24,16 +27,18 @@ import androidx.core.content.ContextCompat;
 import java.lang.ref.WeakReference;
 
 /**
- * Part 4 + Part 5: Native Android Foreground Service with Emergency Stop Listening.
+ * Part 4 + Part 5 + Part 7: Native Android Foreground Service with Emergency Stop,
+ * Background Wake-Word Integration, Screen/Lock-Screen Awareness, and Memory Protection.
  *
- * Privacy & Lifecycle guarantees:
+ * Privacy & Android Compatibility guarantees:
  * - Starts ONLY after explicit user action inside the app.
  * - Requires RECORD_AUDIO permission before calling startForeground with microphone type.
- * - Does NOT secretly record audio and does NOT auto-start after device reboot.
- * - Does NOT run continuous wake-word detection yet (scheduled for Parts 6-7).
- * - Persistent notification provides BOTH "Stop Listening" (emergency cutoff) and "Stop Service".
- * - Uses secure FLAG_IMMUTABLE PendingIntents and START_NOT_STICKY so Android never silently restarts.
- * - Repeated stop requests are completely idempotent and safe.
+ * - Never auto-starts microphone or wake-word after device boot (BootReceiver untouched).
+ * - Uses single-owner AudioSessionController so only ONE component uses the mic at a time.
+ * - Never bypasses Android lock-screen privacy: posts a safe "Tap to speak" fallback
+ *   notification when minimized, screen-off, or locked.
+ * - Does NOT request unnecessary battery optimization exemptions or accessibility services.
+ * - Uses secure FLAG_IMMUTABLE PendingIntents and START_NOT_STICKY.
  */
 public class NovaAssistantService extends Service {
 
@@ -46,19 +51,31 @@ public class NovaAssistantService extends Service {
     public static final String CHANNEL_DESCRIPTION =
         "Persistent notification shown while the NOVA Assistant foreground service is active.";
 
+    public static final String FALLBACK_CHANNEL_ID = "nova_foreground_fallback_channel";
+    public static final String FALLBACK_CHANNEL_NAME = "NOVA Wake Prompts";
+
     public static final int NOTIFICATION_ID = 41001;
+    public static final int FALLBACK_NOTIFICATION_ID = 41002;
 
     public static final String ACTION_START = "com.nova.assistant.ACTION_START_ASSISTANT_SERVICE";
     public static final String ACTION_STOP = "com.nova.assistant.ACTION_STOP_ASSISTANT_SERVICE";
     public static final String ACTION_STOP_LISTENING = "com.nova.assistant.ACTION_STOP_LISTENING";
     public static final String ACTION_SET_LISTENING = "com.nova.assistant.ACTION_SET_LISTENING";
+    public static final String ACTION_START_BG_WAKE_WORD = "com.nova.assistant.ACTION_START_BG_WAKE_WORD";
+    public static final String ACTION_STOP_BG_WAKE_WORD = "com.nova.assistant.ACTION_STOP_BG_WAKE_WORD";
     public static final String EXTRA_LISTENING = "nova_extra_listening";
+
+    public static final String STATE_WAKE_WORD_ACTIVE = "wake_word_active";
+    public static final String STATE_COMMAND_LISTENING = "command_listening";
+    public static final String STATE_STOPPED = "stopped";
+    public static final String STATE_ERROR = "error";
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final Object LOCK = new Object();
 
     private static volatile boolean running = false;
     private static volatile boolean listening = false;
+    private static volatile boolean backgroundWakeWordEnabled = false;
     private static volatile boolean emergencyStopped = false;
     private static volatile long startedAtMs = 0L;
     private static volatile String lastStopReason = "";
@@ -66,12 +83,18 @@ public class NovaAssistantService extends Service {
     private static volatile WeakReference<SpeechRecognizer> activeRecognizerRef = new WeakReference<>(null);
     private static volatile WeakReference<StatusListener> statusListenerRef = new WeakReference<>(null);
 
+    private BroadcastReceiver screenStateReceiver = null;
+
     public static boolean isRunning() {
         return running;
     }
 
     public static boolean isListening() {
         return listening;
+    }
+
+    public static boolean isBackgroundWakeWordEnabled() {
+        return backgroundWakeWordEnabled;
     }
 
     public static boolean isEmergencyStopped() {
@@ -94,6 +117,22 @@ public class NovaAssistantService extends Service {
         lastError = null;
     }
 
+    public static String resolveBackgroundWakeWordState() {
+        if (listening || AudioSessionController.OWNER_COMMAND.equals(AudioSessionController.getActiveOwner())) {
+            return STATE_COMMAND_LISTENING;
+        }
+        if (backgroundWakeWordEnabled && WakeWordManager.STATUS_LISTENING.equals(WakeWordManager.getStatus())) {
+            return STATE_WAKE_WORD_ACTIVE;
+        }
+        if (lastError != null && !lastError.isEmpty() && !emergencyStopped && !running) {
+            return STATE_ERROR;
+        }
+        if (WakeWordManager.STATUS_ERROR.equals(WakeWordManager.getStatus()) && backgroundWakeWordEnabled) {
+            return STATE_ERROR;
+        }
+        return STATE_STOPPED;
+    }
+
     public static void setStatusListener(@Nullable StatusListener listener) {
         statusListenerRef = new WeakReference<>(listener);
     }
@@ -110,40 +149,84 @@ public class NovaAssistantService extends Service {
     }
 
     /**
-     * Immediately stops any active SpeechRecognizer, cancels pending main-thread callbacks,
-     * prevents automatic microphone restart, and notifies listeners.
-     * Completely safe to call repeatedly or while the app is minimized.
+     * Posts a safe foreground fallback notification when "Hey NOVA" fires while the app
+     * is minimized, screen-off, or locked. Never bypasses Android lock-screen privacy.
+     */
+    public static void postForegroundFallbackPrompt(Context context, String phrase) {
+        if (context == null) return;
+        AudioSessionController.setForegroundFallbackActive(true);
+        try {
+            if (!NotificationHelper.hasNotificationPermission(context)) {
+                notifyStatusListener();
+                return;
+            }
+            ensureChannels(context);
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                context,
+                FALLBACK_NOTIFICATION_ID,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            Notification notification = new NotificationCompat.Builder(context, FALLBACK_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle(phrase + " heard — Tap to speak")
+                .setContentText("Unlock or open NOVA to start command recognition safely.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build();
+
+            NotificationManagerCompat.from(context).notify(FALLBACK_NOTIFICATION_ID, notification);
+        } catch (Exception ignored) {
+            // Safe fallback
+        }
+        notifyStatusListener();
+    }
+
+    public static void clearForegroundFallbackPrompt(Context context) {
+        AudioSessionController.setForegroundFallbackActive(false);
+        if (context != null) {
+            try {
+                NotificationManagerCompat.from(context).cancel(FALLBACK_NOTIFICATION_ID);
+            } catch (Exception ignored) {
+                // Ignore
+            }
+        }
+    }
+
+    /**
+     * Immediately stops wake-word, active SpeechRecognizer, audio sessions, and callbacks.
+     * Prevents automatic restart and notifies the frontend. Safe for repeated calls.
      */
     public static void performEmergencyStopListening(Context context, String reason) {
         synchronized (LOCK) {
             listening = false;
+            backgroundWakeWordEnabled = false;
             emergencyStopped = true;
             lastStopReason = reason != null ? reason : "emergency_stop";
         }
 
-        // Cancel any pending scheduled callbacks associated with listening.
+        WakeWordManager.stopImmediately(
+            context,
+            "Emergency stop triggered. Wake-word and microphone released."
+        );
+        AudioSessionController.forceReleaseAll();
+        clearForegroundFallbackPrompt(context);
+
         MAIN_HANDLER.removeCallbacksAndMessages(null);
 
-        // Release native SpeechRecognizer safely on the main thread.
         MAIN_HANDLER.post(() -> {
             SpeechRecognizer recognizer = activeRecognizerRef.get();
             activeRecognizerRef = new WeakReference<>(null);
             if (recognizer != null) {
-                try {
-                    recognizer.stopListening();
-                } catch (Exception ignored) {
-                    // Ignore if already idle
-                }
-                try {
-                    recognizer.cancel();
-                } catch (Exception ignored) {
-                    // Ignore if already cancelled
-                }
-                try {
-                    recognizer.destroy();
-                } catch (Exception ignored) {
-                    // Ignore if already destroyed
-                }
+                try { recognizer.stopListening(); } catch (Exception ignored) {}
+                try { recognizer.cancel(); } catch (Exception ignored) {}
+                try { recognizer.destroy(); } catch (Exception ignored) {}
             }
 
             if (running && context != null) {
@@ -153,10 +236,6 @@ public class NovaAssistantService extends Service {
         });
     }
 
-    /**
-     * Explicitly updates listening status when the user taps Push-to-Talk inside the app.
-     * Blocks setting listening=true if microphone permission is not granted.
-     */
     public static boolean setListeningExplicitly(Context context, boolean active) {
         if (active) {
             if (!hasMicrophonePermission(context)) {
@@ -164,15 +243,19 @@ public class NovaAssistantService extends Service {
                 notifyStatusListener();
                 return false;
             }
+            clearForegroundFallbackPrompt(context);
             synchronized (LOCK) {
                 listening = true;
                 emergencyStopped = false;
                 lastStopReason = "";
             }
+            // Ensures wake-word yields mic before command recognition owns it.
+            WakeWordManager.setCommandSessionActive(context, true);
         } else {
             synchronized (LOCK) {
                 listening = false;
             }
+            WakeWordManager.setCommandSessionActive(context, false);
         }
 
         if (running && context != null) {
@@ -180,6 +263,13 @@ public class NovaAssistantService extends Service {
         }
         notifyStatusListener();
         return true;
+    }
+
+    public static void refreshNotificationIfRunning(Context context) {
+        if (running && context != null) {
+            updateNotificationSafe(context.getApplicationContext());
+        }
+        notifyStatusListener();
     }
 
     private static void notifyStatusListener() {
@@ -194,40 +284,60 @@ public class NovaAssistantService extends Service {
     private static void updateNotificationSafe(Context context) {
         try {
             if (!NotificationHelper.hasNotificationPermission(context)) return;
-            ensureChannel(context);
-            Notification notification = buildOngoingNotification(context, listening, emergencyStopped);
+            ensureChannels(context);
+            Notification notification = buildOngoingNotification(
+                context,
+                listening,
+                backgroundWakeWordEnabled && WakeWordManager.STATUS_LISTENING.equals(WakeWordManager.getStatus()),
+                emergencyStopped,
+                AudioSessionController.isDeviceLocked(context)
+            );
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification);
         } catch (Exception ignored) {
-            // Do not crash if notification cannot be posted
+            // Safe notification update
         }
     }
 
     public static void ensureChannel(Context context) {
+        ensureChannels(context);
+    }
+
+    public static void ensureChannels(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
 
         NotificationManager manager =
             (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
 
-        NotificationChannel existing = manager.getNotificationChannel(CHANNEL_ID);
-        if (existing != null) return;
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription(CHANNEL_DESCRIPTION);
+            channel.setShowBadge(false);
+            channel.enableVibration(false);
+            channel.enableLights(false);
+            manager.createNotificationChannel(channel);
+        }
 
-        NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_LOW
-        );
-        channel.setDescription(CHANNEL_DESCRIPTION);
-        channel.setShowBadge(false);
-        channel.enableVibration(false);
-        channel.enableLights(false);
-        manager.createNotificationChannel(channel);
+        if (manager.getNotificationChannel(FALLBACK_CHANNEL_ID) == null) {
+            NotificationChannel fallback = new NotificationChannel(
+                FALLBACK_CHANNEL_ID,
+                FALLBACK_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            fallback.setDescription("Prompts to open NOVA when background command capture is restricted.");
+            manager.createNotificationChannel(fallback);
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        ensureChannel(this);
+        ensureChannels(this);
+        registerScreenReceiver();
     }
 
     @Override
@@ -235,7 +345,6 @@ public class NovaAssistantService extends Service {
         String action = intent != null ? intent.getAction() : ACTION_STOP;
 
         if (ACTION_STOP_LISTENING.equals(action)) {
-            // Emergency Stop Listening works even while the app is minimized.
             performEmergencyStopListening(this, "notification_stop_listening");
             if (!running) {
                 stopAssistantForeground("service_not_running");
@@ -249,8 +358,23 @@ public class NovaAssistantService extends Service {
             return START_NOT_STICKY;
         }
 
+        if (ACTION_STOP_BG_WAKE_WORD.equals(action)) {
+            synchronized (LOCK) {
+                backgroundWakeWordEnabled = false;
+            }
+            WakeWordManager.stopImmediately(this, "Background wake-word turned off.");
+            updateNotificationSafe(this);
+            notifyStatusListener();
+            return START_NOT_STICKY;
+        }
+
         if (ACTION_STOP.equals(action)) {
             stopAssistantForeground("notification_stop_service");
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_START_BG_WAKE_WORD.equals(action)) {
+            handleStartBackgroundWakeWord();
             return START_NOT_STICKY;
         }
 
@@ -259,21 +383,76 @@ public class NovaAssistantService extends Service {
             return START_NOT_STICKY;
         }
 
-        // Strict privacy guard: never enter microphone foreground state without permission.
-        if (!hasMicrophonePermission(this)) {
-            lastError = "Microphone permission is required before starting the assistant service.";
-            stopAssistantForeground("permission_denied");
+        if (!ensureForegroundReady()) {
             return START_NOT_STICKY;
         }
 
-        try {
-            synchronized (LOCK) {
-                listening = false;
-                emergencyStopped = false;
-                lastStopReason = "";
-            }
+        synchronized (LOCK) {
+            listening = false;
+            emergencyStopped = false;
+            lastStopReason = "";
+        }
+        updateNotificationSafe(this);
+        notifyStatusListener();
+        return START_NOT_STICKY;
+    }
 
-            Notification notification = buildOngoingNotification(this, false, false);
+    private void handleStartBackgroundWakeWord() {
+        if (!hasMicrophonePermission(this)) {
+            lastError = "Microphone permission is required for background wake-word detection.";
+            backgroundWakeWordEnabled = false;
+            stopAssistantForeground("permission_denied");
+            return;
+        }
+
+        WakeWordConfig.ModelInspection inspection = WakeWordConfig.inspectModels(this);
+        if (!inspection.modelReady) {
+            lastError = inspection.detail;
+            backgroundWakeWordEnabled = false;
+            updateNotificationSafe(this);
+            notifyStatusListener();
+            if (!running) {
+                stopAssistantForeground("model_missing");
+            }
+            return;
+        }
+
+        if (!ensureForegroundReady()) {
+            backgroundWakeWordEnabled = false;
+            return;
+        }
+
+        synchronized (LOCK) {
+            emergencyStopped = false;
+            lastStopReason = "";
+            lastError = null;
+            backgroundWakeWordEnabled = true;
+        }
+
+        boolean started = WakeWordManager.start(this);
+        if (!started) {
+            backgroundWakeWordEnabled = false;
+            lastError = WakeWordManager.getLastMessage();
+        }
+        updateNotificationSafe(this);
+        notifyStatusListener();
+    }
+
+    private boolean ensureForegroundReady() {
+        if (!hasMicrophonePermission(this)) {
+            lastError = "Microphone permission is required before starting the assistant service.";
+            stopAssistantForeground("permission_denied");
+            return false;
+        }
+
+        try {
+            Notification notification = buildOngoingNotification(
+                this,
+                listening,
+                backgroundWakeWordEnabled,
+                false,
+                AudioSessionController.isDeviceLocked(this)
+            );
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -283,33 +462,95 @@ public class NovaAssistantService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
-
             running = true;
-            startedAtMs = System.currentTimeMillis();
+            if (startedAtMs == 0L) {
+                startedAtMs = System.currentTimeMillis();
+            }
             lastError = null;
-            notifyStatusListener();
+            return true;
         } catch (SecurityException se) {
             lastError = "Android denied starting the microphone foreground service: " + se.getMessage();
             stopAssistantForeground("security_exception");
+            return false;
         } catch (IllegalStateException ise) {
-            // Covers ForegroundServiceStartNotAllowedException on Android 12+ (API 31+)
-            lastError = "Android blocked starting this service from the background. Open NOVA and tap Start again.";
+            lastError = "Android 12+ blocked starting this service from the background. Open NOVA and tap Start again.";
             stopAssistantForeground("background_restricted");
+            return false;
         } catch (Exception e) {
             lastError = "Unable to start assistant service: " + e.getMessage();
             stopAssistantForeground("start_failed");
+            return false;
         }
+    }
 
-        // Never allow silent OS restart of microphone service.
-        return START_NOT_STICKY;
+    private void registerScreenReceiver() {
+        if (screenStateReceiver != null) return;
+        screenStateReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null || intent.getAction() == null) return;
+                // Update notification text honestly when screen turns off or device unlocks.
+                updateNotificationSafe(context);
+                notifyStatusListener();
+            }
+        };
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenStateReceiver, filter);
+            }
+        } catch (Exception ignored) {
+            screenStateReceiver = null;
+        }
+    }
+
+    private void unregisterScreenReceiver() {
+        if (screenStateReceiver == null) return;
+        try {
+            unregisterReceiver(screenStateReceiver);
+        } catch (Exception ignored) {
+            // Already unregistered
+        }
+        screenStateReceiver = null;
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL && backgroundWakeWordEnabled) {
+            // Release audio processing gracefully under extreme memory pressure.
+            lastError = "Background wake-word paused due to low device memory.";
+            backgroundWakeWordEnabled = false;
+            WakeWordManager.stopImmediately(this, lastError);
+            updateNotificationSafe(this);
+            notifyStatusListener();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (backgroundWakeWordEnabled) {
+            lastError = "Background wake-word paused due to low device memory.";
+            backgroundWakeWordEnabled = false;
+            WakeWordManager.stopImmediately(this, lastError);
+            updateNotificationSafe(this);
+            notifyStatusListener();
+        }
     }
 
     @Override
     public void onDestroy() {
+        unregisterScreenReceiver();
         performEmergencyStopListening(this, lastStopReason.isEmpty() ? "service_destroyed" : lastStopReason);
         running = false;
         startedAtMs = 0L;
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID);
+        clearForegroundFallbackPrompt(this);
         notifyStatusListener();
         super.onDestroy();
     }
@@ -323,6 +564,7 @@ public class NovaAssistantService extends Service {
     private void stopAssistantForeground(String reason) {
         performEmergencyStopListening(this, reason);
         running = false;
+        backgroundWakeWordEnabled = false;
         startedAtMs = 0L;
 
         try {
@@ -335,6 +577,7 @@ public class NovaAssistantService extends Service {
             // Safe for repeated stop requests
         }
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID);
+        clearForegroundFallbackPrompt(this);
         notifyStatusListener();
         stopSelf();
     }
@@ -342,9 +585,11 @@ public class NovaAssistantService extends Service {
     private static Notification buildOngoingNotification(
         Context context,
         boolean isListeningNow,
-        boolean wasEmergencyStopped
+        boolean isWakeWordActive,
+        boolean wasEmergencyStopped,
+        boolean isLocked
     ) {
-        ensureChannel(context);
+        ensureChannels(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -378,20 +623,27 @@ public class NovaAssistantService extends Service {
         String bigText;
 
         if (isListeningNow) {
-            title = "NOVA Assistant · Listening";
-            shortText = "Microphone active. Tap Stop Listening to cut off audio immediately.";
-            bigText = "NOVA is actively listening for your command. Tap Stop Listening to release " +
-                "the microphone right away, or Stop Service to close the foreground service.";
+            title = "NOVA · Command Listening";
+            shortText = "Microphone active for command capture. Tap Stop Listening to cut off immediately.";
+            bigText = "NOVA is capturing your voice command. Tap Stop Listening to release " +
+                "the microphone immediately, or Stop Service to shut down.";
+        } else if (isWakeWordActive) {
+            title = isLocked ? "NOVA · Wake Word Active (Locked)" : "NOVA · Wake Word Active";
+            shortText = isLocked
+                ? "Screen locked — detections prompt you to unlock before commands run."
+                : "Offline wake-word active. Tap Stop Listening anytime.";
+            bigText = "Background wake-word detection is active inside the foreground service. " +
+                "NOVA never bypasses the lock screen and pauses wake-word before command capture.";
         } else if (wasEmergencyStopped) {
-            title = "NOVA Assistant · Listening Stopped";
-            shortText = "Emergency stop triggered. Microphone released · no auto-restart.";
-            bigText = "Listening was stopped and microphone resources were released. NOVA will " +
-                "not restart listening until you tap the microphone inside the app.";
+            title = "NOVA · Stopped";
+            shortText = "Emergency stop active. Microphone released · no auto-restart.";
+            bigText = "All audio processing stopped and microphone resources were released. " +
+                "NOVA will not restart listening until you tap Start or the microphone button.";
         } else {
             title = "NOVA Assistant Active";
-            shortText = "Standby · No hidden recording or wake-word yet.";
-            bigText = "Microphone foreground service is active in standby. NOVA is NOT secretly " +
-                "recording and wake-word detection is not enabled yet. Use the buttons below anytime.";
+            shortText = "Standby · Background wake-word off or awaiting offline model.";
+            bigText = "Foreground service is running in standby. No hidden recording occurs, " +
+                "and background wake-word only runs when a compatible Part 6 model is bundled.";
         }
 
         return new NotificationCompat.Builder(context, CHANNEL_ID)

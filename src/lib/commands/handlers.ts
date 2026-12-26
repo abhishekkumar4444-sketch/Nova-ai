@@ -96,11 +96,11 @@ export function handleGreeting(
     success: true,
     reply: pickReply(language, {
       hinglish:
-        'Namaste! Main NOVA hoon. Part 5 mein Emergency Stop Listening, Foreground Service, AlarmManager reminders, tasks aur app commands ready hain.',
+        'Namaste! Main NOVA hoon. Part 7 mein background wake-word integration, AudioSessionController aur Android 12–15 compatibility ready hain (offline model abhi required hai).',
       hindi:
-        'नमस्ते! मैं नोवा हूँ। पार्ट 5 में इमरजेंसी स्टॉप लिसनिंग, फोरग्राउंड सर्विस, रिमाइंडर, टास्क और ऐप कमांड तैयार हैं।',
+        'नमस्ते! मैं नोवा हूँ। पार्ट 7 में बैकग्राउंड वेक-वर्ड इंटीग्रेशन और एंड्रॉइड 12–15 सुरक्षा तैयार है (ऑफ़लाइन मॉडल आवश्यक है)।',
       english:
-        'Hello! I am NOVA. Part 5 supports Emergency Stop Listening, the Foreground Service, AlarmManager reminders, tasks, and app commands.',
+        'Hello! I am NOVA. Part 7 integrates background wake-word handling, single-owner audio sessions, and Android 12–15 compatibility (offline model files still required).',
     }),
   };
 }
@@ -118,11 +118,11 @@ export function handleWakeWordNotice(
     roadmapPart: 'Part 6–7',
     reply: pickReply(language, {
       hinglish:
-        'Foreground Service aur Emergency Stop ready hain, lekin "Hey NOVA" wake-word detection abhi available nahi hai. Yeh Parts 6–7 mein aayega.',
+        'Background wake-word service ready hai, lekin offline "Hey NOVA" model file abhi bundled nahi hai. Screen lock par NOVA safe notification fallback dikhata hai.',
       hindi:
-        'फोरग्राउंड सर्विस और इमरजेंसी स्टॉप तैयार हैं, लेकिन "Hey NOVA" वेक-वर्ड डिटेक्शन अभी उपलब्ध नहीं है।',
+        'बैकग्राउंड वेक-वर्ड सर्विस तैयार है, लेकिन ऑफ़लाइन "Hey NOVA" मॉडल फ़ाइल अभी शामिल नहीं है।',
       english:
-        'The Foreground Service and Emergency Stop controls are ready, but “Hey NOVA” wake-word detection is not implemented yet. It is planned for Parts 6–7.',
+        'The background wake-word service integration is ready, but the offline “Hey NOVA” model files are not bundled yet. On locked or minimized devices, NOVA uses a safe tap-to-speak notification fallback.',
     }),
   };
 }

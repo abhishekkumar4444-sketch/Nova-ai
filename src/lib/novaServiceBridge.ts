@@ -1,6 +1,8 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type {
   AssistantServiceStatus,
+  AudioOwner,
+  BackgroundWakeWordState,
   MicPermissionState,
   NotificationPermissionState,
 } from '../types/nova';
@@ -11,6 +13,15 @@ interface NativeServicePayload {
   listening?: boolean;
   emergencyStopped?: boolean;
   serviceState?: 'idle' | 'listening' | 'service-active';
+  backgroundWakeWordEnabled?: boolean;
+  backgroundWakeWordState?: BackgroundWakeWordState;
+  audioOwner?: AudioOwner;
+  deviceLocked?: boolean;
+  screenInteractive?: boolean;
+  appInForeground?: boolean;
+  foregroundFallbackActive?: boolean;
+  batteryExemptionRequested?: boolean;
+  accessibilityUsed?: boolean;
   lastStopReason?: string;
   started?: boolean;
   stopped?: boolean;
@@ -31,7 +42,10 @@ interface NovaAssistantServicePlugin {
   stopListening(): Promise<NativeServicePayload>;
   getServiceStatus(): Promise<NativeServicePayload>;
   getListeningStatus(): Promise<NativeServicePayload>;
+  getCompatibilityStatus(): Promise<NativeServicePayload>;
   setListeningState(options: { listening: boolean }): Promise<NativeServicePayload>;
+  startBackgroundWakeWord(): Promise<NativeServicePayload>;
+  stopBackgroundWakeWord(): Promise<NativeServicePayload>;
   openAppSettings(): Promise<{ opened: boolean }>;
   addListener(
     eventName: 'assistantStatusChanged',
@@ -55,6 +69,10 @@ function normalizeStatus(
   const serviceState =
     payload.serviceState ??
     (listening ? 'listening' : active ? 'service-active' : 'idle');
+  const bgEnabled = Boolean(payload.backgroundWakeWordEnabled);
+  const bgState: BackgroundWakeWordState =
+    payload.backgroundWakeWordState ??
+    (listening ? 'command_listening' : bgEnabled ? 'wake_word_active' : 'stopped');
 
   return {
     platform: payload.platform ?? fallbackPlatform,
@@ -62,12 +80,21 @@ function normalizeStatus(
     listening,
     emergencyStopped: Boolean(payload.emergencyStopped),
     serviceState,
+    backgroundWakeWordEnabled: bgEnabled,
+    backgroundWakeWordState: bgState,
+    audioOwner: payload.audioOwner ?? (listening ? 'command' : bgEnabled ? 'wake_word' : 'none'),
+    deviceLocked: Boolean(payload.deviceLocked),
+    screenInteractive: payload.screenInteractive ?? true,
+    appInForeground: payload.appInForeground ?? true,
+    foregroundFallbackActive: Boolean(payload.foregroundFallbackActive),
+    batteryExemptionRequested: false,
+    accessibilityUsed: false,
     lastStopReason: payload.lastStopReason ?? '',
     startedAt: typeof payload.startedAt === 'number' ? payload.startedAt : 0,
     sdkInt: payload.sdkInt,
     micPermission: payload.micPermission ?? 'prompt',
     notificationPermission: payload.notificationPermission ?? 'prompt',
-    wakeWordSupported: false,
+    wakeWordSupported: Boolean(payload.wakeWordSupported),
     recordingAudio: false,
     foregroundType: 'microphone',
     message: payload.message,
@@ -85,6 +112,15 @@ function webFallbackStatus(
     listening,
     emergencyStopped: overrides.emergencyStopped ?? false,
     serviceState: listening ? 'listening' : active ? 'service-active' : 'idle',
+    backgroundWakeWordEnabled: false,
+    backgroundWakeWordState: overrides.backgroundWakeWordState ?? 'stopped',
+    audioOwner: 'none',
+    deviceLocked: false,
+    screenInteractive: true,
+    appInForeground: true,
+    foregroundFallbackActive: false,
+    batteryExemptionRequested: false,
+    accessibilityUsed: false,
     lastStopReason: overrides.lastStopReason ?? '',
     startedAt: 0,
     micPermission: 'prompt',
@@ -103,7 +139,7 @@ export async function getAssistantServiceStatus(): Promise<AssistantServiceStatu
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
-        ...webFallbackStatus(),
+        ...webFallbackStatus({ backgroundWakeWordState: 'error' }),
         platform: 'android',
         notificationPermission: 'prompt',
         message:
@@ -123,7 +159,7 @@ export async function getNativeListeningStatus(): Promise<AssistantServiceStatus
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
-        ...webFallbackStatus(),
+        ...webFallbackStatus({ backgroundWakeWordState: 'error' }),
         platform: 'android',
         notificationPermission: 'prompt',
         message:
@@ -143,7 +179,7 @@ export async function startAssistantService(): Promise<AssistantServiceStatus> {
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
-        ...webFallbackStatus(),
+        ...webFallbackStatus({ backgroundWakeWordState: 'error' }),
         platform: 'android',
         notificationPermission: 'prompt',
         message:
@@ -160,6 +196,52 @@ export async function startAssistantService(): Promise<AssistantServiceStatus> {
   });
 }
 
+export async function startBackgroundWakeWord(): Promise<AssistantServiceStatus> {
+  if (isNativeAndroidPlatform()) {
+    try {
+      const payload = await NovaAssistantServiceNative.startBackgroundWakeWord();
+      return normalizeStatus(payload, 'android');
+    } catch (err) {
+      return {
+        ...webFallbackStatus({ backgroundWakeWordState: 'error' }),
+        platform: 'android',
+        notificationPermission: 'prompt',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to start background wake-word.',
+      };
+    }
+  }
+
+  return webFallbackStatus({
+    backgroundWakeWordState: 'error',
+    message:
+      'Background wake-word detection runs only on Android with a compatible Part 6 offline model bundled in assets/wakeword/. Use the manual microphone fallback here.',
+  });
+}
+
+export async function stopBackgroundWakeWord(): Promise<AssistantServiceStatus> {
+  if (isNativeAndroidPlatform()) {
+    try {
+      const payload = await NovaAssistantServiceNative.stopBackgroundWakeWord();
+      return normalizeStatus(payload, 'android');
+    } catch {
+      return {
+        ...webFallbackStatus({ backgroundWakeWordState: 'stopped' }),
+        platform: 'android',
+        notificationPermission: 'prompt',
+        message: 'Background wake-word stopped.',
+      };
+    }
+  }
+
+  return webFallbackStatus({
+    backgroundWakeWordState: 'stopped',
+    message: 'Background wake-word stopped.',
+  });
+}
+
 export async function stopAssistantService(): Promise<AssistantServiceStatus> {
   if (isNativeAndroidPlatform()) {
     try {
@@ -167,11 +249,13 @@ export async function stopAssistantService(): Promise<AssistantServiceStatus> {
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
-        ...webFallbackStatus(),
+        ...webFallbackStatus({
+          emergencyStopped: true,
+          backgroundWakeWordState: 'stopped',
+          lastStopReason: 'error_fallback',
+        }),
         platform: 'android',
         notificationPermission: 'prompt',
-        emergencyStopped: true,
-        lastStopReason: 'error_fallback',
         message:
           err instanceof Error
             ? err.message
@@ -182,6 +266,7 @@ export async function stopAssistantService(): Promise<AssistantServiceStatus> {
 
   return webFallbackStatus({
     emergencyStopped: true,
+    backgroundWakeWordState: 'stopped',
     lastStopReason: 'app_stop_service',
     message: 'Service is inactive. Audio processing stopped.',
   });
@@ -194,11 +279,13 @@ export async function stopNativeListening(): Promise<AssistantServiceStatus> {
       return normalizeStatus(payload, 'android');
     } catch (err) {
       return {
-        ...webFallbackStatus(),
+        ...webFallbackStatus({
+          emergencyStopped: true,
+          backgroundWakeWordState: 'stopped',
+          lastStopReason: 'error_fallback',
+        }),
         platform: 'android',
         notificationPermission: 'prompt',
-        emergencyStopped: true,
-        lastStopReason: 'error_fallback',
         message:
           err instanceof Error
             ? err.message
@@ -209,6 +296,7 @@ export async function stopNativeListening(): Promise<AssistantServiceStatus> {
 
   return webFallbackStatus({
     emergencyStopped: true,
+    backgroundWakeWordState: 'stopped',
     lastStopReason: 'app_emergency_stop',
     message:
       'Emergency stop complete. Microphone released and auto-restart prevented.',
