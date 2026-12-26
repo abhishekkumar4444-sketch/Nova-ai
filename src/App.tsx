@@ -14,6 +14,21 @@ import { SettingsView } from './components/SettingsView';
 import { useSpeechAssistant } from './hooks/useSpeechAssistant';
 import { processNovaCommand } from './lib/commandProcessor';
 import {
+  cancelNativeReminder,
+  completeNativeReminder,
+  fetchNativeReminders,
+  formatReminderDateTime,
+  generateUniqueAlarmId,
+  getReminderPermissionStatus,
+  isNativeAndroid,
+  openExactAlarmSettings,
+  requestReminderNotificationPermission,
+  scheduleNativeReminder,
+  sendTestNotification,
+  snoozeNativeReminder,
+  updateNativeReminder,
+} from './lib/novaRemindersBridge';
+import {
   loadAlarms,
   loadHistory,
   loadSettings,
@@ -30,6 +45,7 @@ import type {
   NovaSettings,
   NovaTask,
   PendingConfirmation,
+  ReminderPermissionStatus,
 } from './types/nova';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
@@ -48,6 +64,15 @@ export default function App() {
   const [latestEntry, setLatestEntry] = useState<CommandHistoryItem | null>(null);
   const [pendingConfirmation, setPendingConfirmation] =
     useState<PendingConfirmation | null>(null);
+  const [notificationStatus, setNotificationStatus] =
+    useState<ReminderPermissionStatus>({
+      platform: isNativeAndroid() ? 'android' : 'web',
+      notifications: 'prompt',
+      exactAlarms: false,
+    });
+  const [notificationFeedback, setNotificationFeedback] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
@@ -66,6 +91,27 @@ export default function App() {
     saveAlarms(alarms);
   }, [alarms]);
 
+  const syncNativeState = useCallback(async () => {
+    const status = await getReminderPermissionStatus();
+    setNotificationStatus(status);
+
+    const nativeReminders = await fetchNativeReminders(settings.language);
+    if (nativeReminders) {
+      setAlarms(nativeReminders);
+    }
+  }, [settings.language]);
+
+  useEffect(() => {
+    syncNativeState();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncNativeState();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [syncNativeState]);
+
   const executeCommandRef = useRef<(text: string, source: 'voice' | 'text') => void>(
     () => {},
   );
@@ -78,6 +124,13 @@ export default function App() {
     settings,
     onFinalTranscript: handleFinalTranscript,
   });
+
+  const showTransientNotificationFeedback = useCallback((msg: string) => {
+    setNotificationFeedback(msg);
+    window.setTimeout(() => {
+      setNotificationFeedback((prev) => (prev === msg ? null : prev));
+    }, 5000);
+  }, []);
 
   const executeCommand = useCallback(
     (rawText: string, source: 'voice' | 'text') => {
@@ -111,12 +164,44 @@ export default function App() {
       }
 
       if (result.addAlarm) {
+        const alarmId = generateUniqueAlarmId();
         const nextAlarm: NovaAlarm = {
           id: `alarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          alarmId,
           ...result.addAlarm,
+          completed: false,
+          snoozedCount: 0,
           createdAt: Date.now(),
         };
         setAlarms((prev) => [nextAlarm, ...prev]);
+        void scheduleNativeReminder(nextAlarm).then((outcome) => {
+          if (!outcome.scheduled && outcome.error) {
+            showTransientNotificationFeedback(outcome.error);
+          } else {
+            setAlarms((prev) =>
+              prev.map((item) =>
+                item.id === nextAlarm.id
+                  ? {
+                      ...item,
+                      alarmId: outcome.alarmId,
+                      exactScheduled: outcome.exact,
+                    }
+                  : item,
+              ),
+            );
+            if (isNativeAndroid() && !outcome.exact) {
+              showTransientNotificationFeedback(
+                'Reminder scheduled with inexact timing. Enable exact alarms for minute-level accuracy.',
+              );
+            }
+          }
+        });
+      }
+
+      if (result.cancelReminderId) {
+        const target = alarms.find((a) => a.id === result.cancelReminderId);
+        setAlarms((prev) => prev.filter((a) => a.id !== result.cancelReminderId));
+        void cancelNativeReminder(result.cancelReminderId, target?.alarmId);
       }
 
       if (result.confirmation) {
@@ -148,7 +233,7 @@ export default function App() {
       setActiveTab('assistant');
       speech.speak(result.reply, settings.language);
     },
-    [alarms, settings.language, speech, tasks],
+    [alarms, settings.language, showTransientNotificationFeedback, speech, tasks],
   );
 
   useEffect(() => {
@@ -168,13 +253,16 @@ export default function App() {
             ? 'Saare tasks delete kar diye gaye.'
             : 'All tasks have been deleted.';
     } else if (pendingConfirmation.actionType === 'clear_alarms') {
+      alarms.forEach((alarm) => {
+        void cancelNativeReminder(alarm.id, alarm.alarmId);
+      });
       setAlarms([]);
       reply =
         settings.language === 'hi-IN'
           ? 'सभी अलार्म और रिमाइंडर हटा दिए गए।'
           : settings.language === 'en-IN'
             ? 'Saare alarms aur reminders hata diye gaye.'
-            : 'All alarms and reminders have been cleared.';
+            : 'All alarms and reminders have been cancelled.';
     } else if (pendingConfirmation.actionType === 'call') {
       reply =
         settings.language === 'hi-IN'
@@ -239,8 +327,113 @@ export default function App() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const handleUpdateAlarm = (id: string, title: string, triggerAt: number) => {
+    const existing = alarms.find((a) => a.id === id);
+    if (!existing) return;
+    const updated: NovaAlarm = {
+      ...existing,
+      label: title,
+      triggerAt,
+      timeDisplay: formatReminderDateTime(triggerAt, settings.language),
+      completed: false,
+      completedAt: undefined,
+    };
+    setAlarms((prev) => prev.map((a) => (a.id === id ? updated : a)));
+    void updateNativeReminder(updated).then((outcome) => {
+      if (!outcome.scheduled && outcome.error) {
+        showTransientNotificationFeedback(outcome.error);
+      } else {
+        showTransientNotificationFeedback(
+          `Updated “${title}” for ${updated.timeDisplay}.`,
+        );
+      }
+    });
+  };
+
+  const handleToggleAlarmComplete = (id: string) => {
+    const existing = alarms.find((a) => a.id === id);
+    if (!existing) return;
+    const nextCompleted = !existing.completed;
+    setAlarms((prev) =>
+      prev.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              completed: nextCompleted,
+              completedAt: nextCompleted ? Date.now() : undefined,
+            }
+          : a,
+      ),
+    );
+    void completeNativeReminder(id, nextCompleted);
+  };
+
+  const handleSnoozeAlarm = (id: string) => {
+    const existing = alarms.find((a) => a.id === id);
+    if (!existing) return;
+    void snoozeNativeReminder(id, 10).then((res) => {
+      const nextTriggerAt = res.triggerAt;
+      const nextDisplay = formatReminderDateTime(nextTriggerAt, settings.language);
+      setAlarms((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                triggerAt: nextTriggerAt,
+                timeDisplay: nextDisplay,
+                completed: false,
+                completedAt: undefined,
+                snoozedCount: res.snoozedCount ?? (a.snoozedCount ?? 0) + 1,
+                exactScheduled: res.exact,
+              }
+            : a,
+        ),
+      );
+      showTransientNotificationFeedback(
+        `Snoozed “${existing.label}” by 10 minutes (${nextDisplay}).`,
+      );
+    });
+  };
+
   const handleDeleteAlarm = (id: string) => {
+    const target = alarms.find((a) => a.id === id);
     setAlarms((prev) => prev.filter((a) => a.id !== id));
+    void cancelNativeReminder(id, target?.alarmId);
+  };
+
+  const handleRequestNotificationPermission = () => {
+    void requestReminderNotificationPermission().then((res) => {
+      setNotificationStatus((prev) => ({
+        ...prev,
+        notifications: res.notifications,
+        exactAlarms: res.exactAlarms,
+      }));
+      showTransientNotificationFeedback(
+        res.notifications === 'granted'
+          ? 'Notifications enabled.'
+          : 'Notification permission not granted.',
+      );
+    });
+  };
+
+  const handleOpenExactAlarmSettings = () => {
+    void openExactAlarmSettings().then((opened) => {
+      if (opened) {
+        showTransientNotificationFeedback(
+          'Allow Alarms & Reminders in Android Settings, then return to NOVA.',
+        );
+      }
+    });
+  };
+
+  const handleSendTestNotification = () => {
+    void sendTestNotification().then((res) => {
+      showTransientNotificationFeedback(
+        res.sent
+          ? 'Test notification sent.'
+          : res.reason ?? 'Could not send test notification.',
+      );
+    });
   };
 
   const isActiveAudio =
@@ -366,6 +559,8 @@ export default function App() {
             recentHistory={history.slice(0, 4)}
             tasks={tasks}
             alarms={alarms}
+            notificationStatus={notificationStatus}
+            notificationFeedback={notificationFeedback}
             pendingConfirmation={pendingConfirmation}
             sampleWaveform={speech.sampleWaveform}
             onMicToggle={handleMicToggle}
@@ -378,7 +573,13 @@ export default function App() {
             onAddTask={handleAddTaskDirect}
             onToggleTask={handleToggleTask}
             onDeleteTask={handleDeleteTask}
+            onUpdateAlarm={handleUpdateAlarm}
+            onToggleAlarmComplete={handleToggleAlarmComplete}
+            onSnoozeAlarm={handleSnoozeAlarm}
             onDeleteAlarm={handleDeleteAlarm}
+            onRequestNotificationPermission={handleRequestNotificationPermission}
+            onOpenExactAlarmSettings={handleOpenExactAlarmSettings}
+            onSendTestNotification={handleSendTestNotification}
             onOpenHistory={() => setActiveTab('history')}
             onOpenAndroid={() => setActiveTab('android')}
           />

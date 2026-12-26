@@ -46,7 +46,7 @@ export function processNovaCommand(
     handleWakeWordNotice(normalized, language) ??
     handleSensitiveAction(normalized, rawInput, language, context) ??
     handleTasks(normalized, language, context) ??
-    handleAlarmAndReminder(normalized, language, now) ??
+    handleAlarmAndReminder(normalized, language, { ...context, now }) ??
     handleWebAndSearch(normalized, rawInput, language) ??
     handleAppLaunch(normalized, language) ??
     handleTimeAndDate(normalized, language, now) ?? {
@@ -54,22 +54,22 @@ export function processNovaCommand(
       success: false,
       reply: pickReply(language, {
         hinglish:
-          'Yeh command samajh nahi aayi. Try karein: "Calculator kholo", "Kal subah 7 baje alarm lagao", "Add task buy milk", "Aaj ke tasks batao", ya "Call mummy".',
+          'Yeh command samajh nahi aayi. Try karein: "Remind me to study tomorrow at 6 PM", "Show my upcoming reminders", "Cancel my study reminder", ya "Calculator kholo".',
         hindi:
-          'यह कमांड समझ नहीं आई। बोलिए: "कैलकुलेटर खोलो", "कल सुबह 7 बजे अलार्म लगाओ", "टास्क जोड़ो दूध लाना", या "आज के टास्क बताओ"।',
+          'यह कमांड समझ नहीं आई। बोलिए: "कल सुबह 7 बजे मुझे उठने की याद दिलाना", "आने वाले रिमाइंडर बताओ", या "कैलकुलेटर खोलो"।',
         english:
-          'I did not understand that command. Try “Open Calculator”, “Set alarm for 7 am”, “Add task buy milk”, “Show my tasks”, or “Call Mom”.',
+          'I did not understand that command. Try “Remind me to study tomorrow at 6 PM”, “Show my upcoming reminders”, or “Cancel my study reminder”.',
       }),
     }
   );
 }
 
 export const QUICK_COMMANDS: Array<{ label: string; command: string }> = [
-  { label: 'YouTube kholo', command: 'YouTube kholo' },
-  { label: 'Calculator kholo', command: 'Calculator kholo' },
-  { label: 'Kal subah 7 baje alarm', command: 'Kal subah 7 baje alarm lagao' },
-  { label: 'Shaam 5 baje reminder', command: 'Shaam 5 baje video upload yaad dilana' },
+  { label: 'Study tomorrow 6 PM', command: 'Remind me to study tomorrow at 6 PM' },
+  { label: 'Kal subah 7 baje uthna', command: 'Kal subah 7 baje mujhe uthne ki yaad dilana' },
+  { label: 'Upcoming reminders', command: 'Show my upcoming reminders' },
+  { label: 'Cancel study reminder', command: 'Cancel my study reminder' },
   { label: 'Add task buy milk', command: 'Add task buy milk' },
-  { label: 'Aaj ke tasks batao', command: 'Aaj ke tasks batao' },
+  { label: 'YouTube kholo', command: 'YouTube kholo' },
   { label: 'Call Mummy', command: 'Mummy ko call lagao' },
 ];

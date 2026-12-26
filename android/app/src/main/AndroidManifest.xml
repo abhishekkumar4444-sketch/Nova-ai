@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permissions (push-to-talk only; no background wake-word or secret recording) -->
+    <!-- Push-to-talk microphone (no background wake-word or secret recording) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Part 3: Native reminders, notifications, and reboot restoration -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Android 11+ package visibility for speech recognition and external links -->
     <queries>
@@ -39,6 +46,35 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Part 3: AlarmManager BroadcastReceiver (triggers even when app is closed) -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Part 3: Handles Snooze (+10 min) and Complete notification actions -->
+        <receiver
+            android:name=".ReminderActionReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.nova.assistant.ACTION_REMINDER_SNOOZE" />
+                <action android:name="com.nova.assistant.ACTION_REMINDER_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Part 3: Restores pending future reminders after device restart or update -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

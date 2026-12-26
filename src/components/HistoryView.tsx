@@ -34,6 +34,8 @@ const KIND_LABELS: Record<CommandKind, string> = {
   date: 'Date',
   alarm: 'Alarm',
   reminder: 'Reminder',
+  reminder_list: 'Reminder list',
+  reminder_cancel: 'Reminder cancelled',
   task_add: 'Task added',
   task_list: 'Task list',
   task_complete: 'Task done',
@@ -64,7 +66,15 @@ export function HistoryView({
       }
       if (
         filter === 'alarms_tasks' &&
-        !['alarm', 'reminder', 'task_add', 'task_list', 'task_complete'].includes(item.kind)
+        ![
+          'alarm',
+          'reminder',
+          'reminder_list',
+          'reminder_cancel',
+          'task_add',
+          'task_list',
+          'task_complete',
+        ].includes(item.kind)
       ) {
         return false;
       }

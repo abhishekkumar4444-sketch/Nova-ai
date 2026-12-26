@@ -1412,10 +1412,10 @@ export const ROADMAP_UPGRADES: Array<{
   },
   {
     part: 'Part 3',
-    title: 'Persistent Notifications & AlarmManager Receiver',
-    layer: 'Native Android',
+    title: 'Native Android Notifications & AlarmManager Receiver',
+    layer: 'Completed',
     description:
-      'Add BroadcastReceiver, notification channels, Android 13+ POST_NOTIFICATIONS runtime flow, and snooze/complete actions on reminders.',
+      'Custom Capacitor NovaReminders plugin with AlarmManager, AlarmReceiver, Snooze (+10 min) & Complete actions, BootReceiver persistence, Android 12+ exact alarm fallback, and Android 13+ notification permissions.',
   },
   {
     part: 'Part 4–5',

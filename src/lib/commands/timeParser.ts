@@ -7,6 +7,7 @@ export interface ParsedTimeResult {
   minute: number;
   isTomorrow: boolean;
   remainingText: string;
+  error?: 'invalid' | 'past';
 }
 
 const LOCALE_MAP: Record<AssistantLanguage, string> = {
@@ -45,46 +46,98 @@ function applyDayPart(hour: number, dayPart?: string): number {
   return hour;
 }
 
+function formatDateTime(target: Date, language: AssistantLanguage): string {
+  const datePart = target.toLocaleDateString(LOCALE_MAP[language], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const timePart = target.toLocaleTimeString(LOCALE_MAP[language], {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart} · ${timePart}`;
+}
+
 /**
  * Parses common Hindi, Hinglish, and English time expressions:
  * - "in 15 minutes", "10 minute baad", "1 ghante baad"
- * - "kal subah 7 baje", "shaam 5:30 baje", "tomorrow at 8 am", "सुबह 7 बजे"
+ * - "kal subah 7 baje", "tomorrow at 6 PM", "shaam 5:30 baje", "सुबह 7 बजे"
+ * Rejects impossible times (e.g., 25:99) and explicit past expressions (e.g., "yesterday 5 pm").
  */
 export function parseSpokenTime(
   normalized: string,
   language: AssistantLanguage,
   now: Date = new Date(),
 ): ParsedTimeResult | null {
+  // Explicitly reject past-day references ("yesterday", "beeta kal", "pichle")
+  if (/\b(yesterday|beeta\s+kal|last\s+night)\b|बीता\s*कल/i.test(normalized)) {
+    return {
+      triggerAt: 0,
+      timeDisplay: '',
+      hour24: 0,
+      minute: 0,
+      isTomorrow: false,
+      remainingText: normalized,
+      error: 'past',
+    };
+  }
+
   // 1) Relative time: "in 15 minutes" / "15 minute baad" / "1 ghante baad"
   const relativeMatch = normalized.match(
-    /(?:in\s+)?(\d{1,3})\s*(minute|minutes|min|mins|मिनट|hour|hours|hr|hrs|ghanta|ghante|घंटा|घंटे)(?:\s+(?:baad|later|mein|me|बाद|में))?/i,
+    /(?:in\s+)?(\d{1,3})\s*(minutes|minute|mins|min|मिनट|hours|hour|hrs|hr|ghante|ghanta|घंटे|घंटा)(?:\s+(?:baad|later|mein|me|बाद|में))?/i,
   );
   if (relativeMatch) {
     const amount = Number(relativeMatch[1]);
     const unit = relativeMatch[2].toLowerCase();
-    if (Number.isFinite(amount) && amount > 0 && amount <= 720) {
-      const isHour = /hour|hr|ghant|घंट/.test(unit);
-      const target = new Date(
-        now.getTime() + amount * (isHour ? 60 : 1) * 60 * 1000,
-      );
-      const timeDisplay = target.toLocaleTimeString(LOCALE_MAP[language], {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      });
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 720) {
       return {
-        triggerAt: target.getTime(),
-        timeDisplay,
-        hour24: target.getHours(),
-        minute: target.getMinutes(),
-        isTomorrow: target.getDate() !== now.getDate(),
-        remainingText: normalized.replace(relativeMatch[0], ' ').trim(),
+        triggerAt: 0,
+        timeDisplay: '',
+        hour24: 0,
+        minute: 0,
+        isTomorrow: false,
+        remainingText: normalized,
+        error: 'invalid',
+      };
+    }
+
+    const isHour = /hour|hr|ghant|घंट/.test(unit);
+    const target = new Date(
+      now.getTime() + amount * (isHour ? 60 : 1) * 60 * 1000,
+    );
+    return {
+      triggerAt: target.getTime(),
+      timeDisplay: formatDateTime(target, language),
+      hour24: target.getHours(),
+      minute: target.getMinutes(),
+      isTomorrow: target.getDate() !== now.getDate(),
+      remainingText: normalized.replace(relativeMatch[0], ' ').trim(),
+    };
+  }
+
+  // Reject impossible colon times like 25:99 or 12:75
+  const colonCheck = normalized.match(/\b(\d{1,2}):(\d{2})\b/);
+  if (colonCheck) {
+    const h = Number(colonCheck[1]);
+    const m = Number(colonCheck[2]);
+    if (h > 23 || m > 59) {
+      return {
+        triggerAt: 0,
+        timeDisplay: '',
+        hour24: 0,
+        minute: 0,
+        isTomorrow: false,
+        remainingText: normalized,
+        error: 'invalid',
       };
     }
   }
 
   // 2) Absolute time with optional day & day-part marker
   const isTomorrow = /\b(kal|tomorrow)\b|कल/i.test(normalized);
+  const isTodayExplicit = /\b(aaj|today)\b|आज/i.test(normalized);
   const dayPartMatch = normalized.match(
     /\b(subah|morning|dopahar|afternoon|shaam|sham|evening|raat|night|am|pm)\b|सुबह|दोपहर|शाम|रात/i,
   );
@@ -104,10 +157,30 @@ export function parseSpokenTime(
     Boolean(dayPartMatch);
 
   if (!hasBajeOrMeridiem) return null;
-  if (rawHour < 0 || rawHour > 23 || minute < 0 || minute > 59) return null;
+  if (rawHour < 0 || rawHour > 23 || minute < 0 || minute > 59) {
+    return {
+      triggerAt: 0,
+      timeDisplay: '',
+      hour24: 0,
+      minute: 0,
+      isTomorrow: false,
+      remainingText: normalized,
+      error: 'invalid',
+    };
+  }
 
   const hour24 = applyDayPart(rawHour, inlineMeridiem ?? dayPartMatch?.[0]);
-  if (hour24 < 0 || hour24 > 23) return null;
+  if (hour24 < 0 || hour24 > 23) {
+    return {
+      triggerAt: 0,
+      timeDisplay: '',
+      hour24: 0,
+      minute: 0,
+      isTomorrow: false,
+      remainingText: normalized,
+      error: 'invalid',
+    };
+  }
 
   const target = new Date(now.getTime());
   target.setSeconds(0, 0);
@@ -116,35 +189,33 @@ export function parseSpokenTime(
   if (isTomorrow) {
     target.setDate(target.getDate() + 1);
   } else if (target.getTime() <= now.getTime()) {
+    if (isTodayExplicit) {
+      return {
+        triggerAt: 0,
+        timeDisplay: '',
+        hour24,
+        minute,
+        isTomorrow: false,
+        remainingText: normalized,
+        error: 'past',
+      };
+    }
     target.setDate(target.getDate() + 1);
     resolvedTomorrow = true;
   }
 
-  const timeLabel = target.toLocaleTimeString(LOCALE_MAP[language], {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  const dayPrefix = resolvedTomorrow
-    ? language === 'hi-IN'
-      ? 'कल '
-      : language === 'en-IN'
-        ? 'Kal '
-        : 'Tomorrow '
-    : '';
-
   const remainingText = normalized
+    .replace(clockMatch[0], ' ')
     .replace(/\b(kal|tomorrow|aaj|today)\b|कल|आज/gi, ' ')
     .replace(
       /\b(subah|morning|dopahar|afternoon|shaam|sham|evening|raat|night|am|pm)\b|सुबह|दोपहर|शाम|रात/gi,
       ' ',
     )
-    .replace(clockMatch[0], ' ')
     .trim();
 
   return {
     triggerAt: target.getTime(),
-    timeDisplay: `${dayPrefix}${timeLabel}`,
+    timeDisplay: formatDateTime(target, language),
     hour24,
     minute,
     isTomorrow: resolvedTomorrow,

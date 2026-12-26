@@ -18,6 +18,7 @@ import type {
   NovaAlarm,
   NovaTask,
   PendingConfirmation,
+  ReminderPermissionStatus,
 } from '../types/nova';
 import { TasksAlarmsPanel } from './TasksAlarmsPanel';
 import { VoiceWaveform } from './VoiceWaveform';
@@ -35,6 +36,8 @@ interface AssistantViewProps {
   recentHistory: CommandHistoryItem[];
   tasks: NovaTask[];
   alarms: NovaAlarm[];
+  notificationStatus: ReminderPermissionStatus;
+  notificationFeedback: string | null;
   pendingConfirmation: PendingConfirmation | null;
   sampleWaveform: () => { bars: number[]; level: number };
   onMicToggle: () => void;
@@ -47,7 +50,13 @@ interface AssistantViewProps {
   onAddTask: (title: string) => void;
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
+  onUpdateAlarm: (id: string, title: string, triggerAt: number) => void;
+  onToggleAlarmComplete: (id: string) => void;
+  onSnoozeAlarm: (id: string) => void;
   onDeleteAlarm: (id: string) => void;
+  onRequestNotificationPermission: () => void;
+  onOpenExactAlarmSettings: () => void;
+  onSendTestNotification: () => void;
   onOpenHistory: () => void;
   onOpenAndroid: () => void;
 }
@@ -88,6 +97,8 @@ export function AssistantView({
   recentHistory,
   tasks,
   alarms,
+  notificationStatus,
+  notificationFeedback,
   pendingConfirmation,
   sampleWaveform,
   onMicToggle,
@@ -100,7 +111,13 @@ export function AssistantView({
   onAddTask,
   onToggleTask,
   onDeleteTask,
+  onUpdateAlarm,
+  onToggleAlarmComplete,
+  onSnoozeAlarm,
   onDeleteAlarm,
+  onRequestNotificationPermission,
+  onOpenExactAlarmSettings,
+  onSendTestNotification,
   onOpenHistory,
   onOpenAndroid,
 }: AssistantViewProps) {
@@ -125,7 +142,7 @@ export function AssistantView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Part 2 · Apps, alarms, tasks & confirmations
+                Part 3 · Native reminders, notifications & voice commands
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
                 Speak to NOVA
@@ -374,10 +391,18 @@ export function AssistantView({
         <TasksAlarmsPanel
           tasks={tasks}
           alarms={alarms}
+          notificationStatus={notificationStatus}
+          notificationFeedback={notificationFeedback}
           onAddTask={onAddTask}
           onToggleTask={onToggleTask}
           onDeleteTask={onDeleteTask}
+          onUpdateAlarm={onUpdateAlarm}
+          onToggleAlarmComplete={onToggleAlarmComplete}
+          onSnoozeAlarm={onSnoozeAlarm}
           onDeleteAlarm={onDeleteAlarm}
+          onRequestNotificationPermission={onRequestNotificationPermission}
+          onOpenExactAlarmSettings={onOpenExactAlarmSettings}
+          onSendTestNotification={onSendTestNotification}
         />
 
         <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6">

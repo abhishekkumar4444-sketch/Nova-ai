@@ -605,8 +605,8 @@
     max-height: calc(var(--spacing) * 40);
   }
 
-  .max-h-48 {
-    max-height: calc(var(--spacing) * 48);
+  .max-h-64 {
+    max-height: calc(var(--spacing) * 64);
   }
 
   .max-h-\[440px\] {
@@ -782,6 +782,10 @@
 
   .justify-center {
     justify-content: center;
+  }
+
+  .gap-0\.5 {
+    gap: calc(var(--spacing) * .5);
   }
 
   .gap-1 {
@@ -1143,6 +1147,10 @@
     }
   }
 
+  .p-0\.5 {
+    padding: calc(var(--spacing) * .5);
+  }
+
   .p-1 {
     padding: var(--spacing);
   }
@@ -1163,6 +1171,10 @@
     padding-inline: calc(var(--spacing) * 2);
   }
 
+  .px-2\.5 {
+    padding-inline: calc(var(--spacing) * 2.5);
+  }
+
   .px-3 {
     padding-inline: calc(var(--spacing) * 3);
   }
@@ -1181,6 +1193,10 @@
 
   .py-0\.5 {
     padding-block: calc(var(--spacing) * .5);
+  }
+
+  .py-1 {
+    padding-block: var(--spacing);
   }
 
   .py-1\.5 {
@@ -1213,6 +1229,10 @@
 
   .py-12 {
     padding-block: calc(var(--spacing) * 12);
+  }
+
+  .pt-3 {
+    padding-top: calc(var(--spacing) * 3);
   }
 
   .pt-4 {
@@ -1562,6 +1582,10 @@
   }
 
   @media (hover: hover) {
+    .hover\:bg-amber-50:hover {
+      background-color: var(--color-amber-50);
+    }
+
     .hover\:bg-amber-100:hover {
       background-color: var(--color-amber-100);
     }
@@ -1596,6 +1620,10 @@
 
     .hover\:text-red-600:hover {
       color: var(--color-red-600);
+    }
+
+    .hover\:text-sky-600:hover {
+      color: var(--color-sky-600);
     }
 
     .hover\:text-slate-900:hover {
@@ -1806,6 +1834,10 @@
     border-color: var(--color-amber-700);
   }
 
+  .dark\:border-amber-800:where(.dark, .dark *) {
+    border-color: var(--color-amber-800);
+  }
+
   .dark\:border-amber-800\/70:where(.dark, .dark *) {
     border-color: #953d00b3;
   }
@@ -1962,6 +1994,10 @@
     color: var(--color-amber-200);
   }
 
+  .dark\:text-amber-300:where(.dark, .dark *) {
+    color: var(--color-amber-300);
+  }
+
   .dark\:text-amber-300\/70:where(.dark, .dark *) {
     color: #ffd236b3;
   }
@@ -2061,6 +2097,16 @@
       }
     }
 
+    .dark\:hover\:bg-amber-950\/40:where(.dark, .dark *):hover {
+      background-color: #46190166;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:hover\:bg-amber-950\/40:where(.dark, .dark *):hover {
+        background-color: color-mix(in oklab, var(--color-amber-950) 40%, transparent);
+      }
+    }
+
     .dark\:hover\:bg-red-950\/40:where(.dark, .dark *):hover {
       background-color: #46080966;
     }
@@ -2095,6 +2141,10 @@
 
     .dark\:hover\:text-red-400:where(.dark, .dark *):hover {
       color: var(--color-red-400);
+    }
+
+    .dark\:hover\:text-sky-400:where(.dark, .dark *):hover {
+      color: var(--color-sky-400);
     }
 
     .dark\:hover\:text-slate-100:where(.dark, .dark *):hover {

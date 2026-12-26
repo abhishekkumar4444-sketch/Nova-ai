@@ -11332,6 +11332,21 @@ var Circle = createLucideIcon("circle", [["circle", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Clock = createLucideIcon("clock", [["path", {
+	d: "M12 6v6l4 2",
+	key: "mmk7yg"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "10",
+	key: "1mglay"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var CodeXml = createLucideIcon("code-xml", [
 	["path", {
 		d: "m18 16 4-4-4-4",
@@ -11531,6 +11546,19 @@ var Mic = createLucideIcon("mic", [
 var Moon = createLucideIcon("moon", [["path", {
 	d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
 	key: "kfwtm"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Pencil = createLucideIcon("pencil", [["path", {
+	d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+	key: "1a8usu"
+}], ["path", {
+	d: "m15 5 4 4",
+	key: "1mk7zo"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -13105,9 +13133,9 @@ var ROADMAP_UPGRADES = [
 	},
 	{
 		part: "Part 3",
-		title: "Persistent Notifications & AlarmManager Receiver",
-		layer: "Native Android",
-		description: "Add BroadcastReceiver, notification channels, Android 13+ POST_NOTIFICATIONS runtime flow, and snooze/complete actions on reminders."
+		title: "Native Android Notifications & AlarmManager Receiver",
+		layer: "Completed",
+		description: "Custom Capacitor NovaReminders plugin with AlarmManager, AlarmReceiver, Snooze (+10 min) & Complete actions, BootReceiver persistence, Android 12+ exact alarm fallback, and Android 13+ notification permissions."
 	},
 	{
 		part: "Part 4–5",
@@ -13252,6 +13280,48 @@ var PART2_TEST_CASES = [
 		language: "en-IN",
 		expectedKind: "upcoming",
 		note: "Honest notice: wake word not active yet"
+	},
+	{
+		id: "t15",
+		phrase: "Remind me to study tomorrow at 6 PM",
+		language: "en-US",
+		expectedKind: "reminder",
+		note: "Part 3: English tomorrow reminder"
+	},
+	{
+		id: "t16",
+		phrase: "Kal subah 7 baje mujhe uthne ki yaad dilana",
+		language: "en-IN",
+		expectedKind: "reminder",
+		note: "Part 3: Hinglish morning reminder"
+	},
+	{
+		id: "t17",
+		phrase: "Show my upcoming reminders",
+		language: "en-US",
+		expectedKind: "reminder_list",
+		note: "Part 3: List pending reminders"
+	},
+	{
+		id: "t18",
+		phrase: "Cancel my study reminder",
+		language: "en-US",
+		expectedKind: "reminder_cancel",
+		note: "Part 3: Cancel specific reminder"
+	},
+	{
+		id: "t19",
+		phrase: "Remind me yesterday at 5 pm to call",
+		language: "en-US",
+		expectedKind: "reminder",
+		note: "Part 3: Rejects past reminder time with error reply"
+	},
+	{
+		id: "t20",
+		phrase: "Set alarm for 25:99",
+		language: "en-US",
+		expectedKind: "alarm",
+		note: "Part 3: Rejects invalid clock time"
 	}
 ];
 // src/lib/commands/normalizer.ts
@@ -13309,35 +13379,73 @@ function applyDayPart(hour, dayPart) {
 	}
 	return hour;
 }
+function formatDateTime(target, language) {
+	return `${target.toLocaleDateString(LOCALE_MAP$1[language], {
+		weekday: "short",
+		day: "numeric",
+		month: "short"
+	})} · ${target.toLocaleTimeString(LOCALE_MAP$1[language], {
+		hour: "numeric",
+		minute: "2-digit",
+		hour12: true
+	})}`;
+}
 /**
 * Parses common Hindi, Hinglish, and English time expressions:
 * - "in 15 minutes", "10 minute baad", "1 ghante baad"
-* - "kal subah 7 baje", "shaam 5:30 baje", "tomorrow at 8 am", "सुबह 7 बजे"
+* - "kal subah 7 baje", "tomorrow at 6 PM", "shaam 5:30 baje", "सुबह 7 बजे"
+* Rejects impossible times (e.g., 25:99) and explicit past expressions (e.g., "yesterday 5 pm").
 */
 function parseSpokenTime(normalized, language, now = /* @__PURE__ */ new Date()) {
-	const relativeMatch = normalized.match(/(?:in\s+)?(\d{1,3})\s*(minute|minutes|min|mins|मिनट|hour|hours|hr|hrs|ghanta|ghante|घंटा|घंटे)(?:\s+(?:baad|later|mein|me|बाद|में))?/i);
+	if (/\b(yesterday|beeta\s+kal|last\s+night)\b|बीता\s*कल/i.test(normalized)) return {
+		triggerAt: 0,
+		timeDisplay: "",
+		hour24: 0,
+		minute: 0,
+		isTomorrow: false,
+		remainingText: normalized,
+		error: "past"
+	};
+	const relativeMatch = normalized.match(/(?:in\s+)?(\d{1,3})\s*(minutes|minute|mins|min|मिनट|hours|hour|hrs|hr|ghante|ghanta|घंटे|घंटा)(?:\s+(?:baad|later|mein|me|बाद|में))?/i);
 	if (relativeMatch) {
 		const amount = Number(relativeMatch[1]);
 		const unit = relativeMatch[2].toLowerCase();
-		if (Number.isFinite(amount) && amount > 0 && amount <= 720) {
-			const isHour = /hour|hr|ghant|घंट/.test(unit);
-			const target = new Date(now.getTime() + amount * (isHour ? 60 : 1) * 60 * 1e3);
-			const timeDisplay = target.toLocaleTimeString(LOCALE_MAP$1[language], {
-				hour: "numeric",
-				minute: "2-digit",
-				hour12: true
-			});
-			return {
-				triggerAt: target.getTime(),
-				timeDisplay,
-				hour24: target.getHours(),
-				minute: target.getMinutes(),
-				isTomorrow: target.getDate() !== now.getDate(),
-				remainingText: normalized.replace(relativeMatch[0], " ").trim()
-			};
-		}
+		if (!Number.isFinite(amount) || amount <= 0 || amount > 720) return {
+			triggerAt: 0,
+			timeDisplay: "",
+			hour24: 0,
+			minute: 0,
+			isTomorrow: false,
+			remainingText: normalized,
+			error: "invalid"
+		};
+		const isHour = /hour|hr|ghant|घंट/.test(unit);
+		const target = new Date(now.getTime() + amount * (isHour ? 60 : 1) * 60 * 1e3);
+		return {
+			triggerAt: target.getTime(),
+			timeDisplay: formatDateTime(target, language),
+			hour24: target.getHours(),
+			minute: target.getMinutes(),
+			isTomorrow: target.getDate() !== now.getDate(),
+			remainingText: normalized.replace(relativeMatch[0], " ").trim()
+		};
+	}
+	const colonCheck = normalized.match(/\b(\d{1,2}):(\d{2})\b/);
+	if (colonCheck) {
+		const h = Number(colonCheck[1]);
+		const m = Number(colonCheck[2]);
+		if (h > 23 || m > 59) return {
+			triggerAt: 0,
+			timeDisplay: "",
+			hour24: 0,
+			minute: 0,
+			isTomorrow: false,
+			remainingText: normalized,
+			error: "invalid"
+		};
 	}
 	const isTomorrow = /\b(kal|tomorrow)\b|कल/i.test(normalized);
+	const isTodayExplicit = /\b(aaj|today)\b|आज/i.test(normalized);
 	const dayPartMatch = normalized.match(/\b(subah|morning|dopahar|afternoon|shaam|sham|evening|raat|night|am|pm)\b|सुबह|दोपहर|शाम|रात/i);
 	const clockMatch = normalized.match(/(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)\b|(?:baje|बजे))?/i);
 	if (!clockMatch) return null;
@@ -13345,28 +13453,47 @@ function parseSpokenTime(normalized, language, now = /* @__PURE__ */ new Date())
 	const minute = clockMatch[2] ? Number(clockMatch[2]) : 0;
 	const inlineMeridiem = clockMatch[3];
 	if (!(Boolean(inlineMeridiem) || Boolean(clockMatch[2]) || /baje|बजे|\bat\b/.test(clockMatch[0]) || Boolean(dayPartMatch))) return null;
-	if (rawHour < 0 || rawHour > 23 || minute < 0 || minute > 59) return null;
+	if (rawHour < 0 || rawHour > 23 || minute < 0 || minute > 59) return {
+		triggerAt: 0,
+		timeDisplay: "",
+		hour24: 0,
+		minute: 0,
+		isTomorrow: false,
+		remainingText: normalized,
+		error: "invalid"
+	};
 	const hour24 = applyDayPart(rawHour, inlineMeridiem ?? dayPartMatch?.[0]);
-	if (hour24 < 0 || hour24 > 23) return null;
+	if (hour24 < 0 || hour24 > 23) return {
+		triggerAt: 0,
+		timeDisplay: "",
+		hour24: 0,
+		minute: 0,
+		isTomorrow: false,
+		remainingText: normalized,
+		error: "invalid"
+	};
 	const target = new Date(now.getTime());
 	target.setSeconds(0, 0);
 	target.setHours(hour24, minute);
 	let resolvedTomorrow = isTomorrow;
 	if (isTomorrow) target.setDate(target.getDate() + 1);
 	else if (target.getTime() <= now.getTime()) {
+		if (isTodayExplicit) return {
+			triggerAt: 0,
+			timeDisplay: "",
+			hour24,
+			minute,
+			isTomorrow: false,
+			remainingText: normalized,
+			error: "past"
+		};
 		target.setDate(target.getDate() + 1);
 		resolvedTomorrow = true;
 	}
-	const timeLabel = target.toLocaleTimeString(LOCALE_MAP$1[language], {
-		hour: "numeric",
-		minute: "2-digit",
-		hour12: true
-	});
-	const dayPrefix = resolvedTomorrow ? language === "hi-IN" ? "कल " : language === "en-IN" ? "Kal " : "Tomorrow " : "";
-	const remainingText = normalized.replace(/\b(kal|tomorrow|aaj|today)\b|कल|आज/gi, " ").replace(/\b(subah|morning|dopahar|afternoon|shaam|sham|evening|raat|night|am|pm)\b|सुबह|दोपहर|शाम|रात/gi, " ").replace(clockMatch[0], " ").trim();
+	const remainingText = normalized.replace(clockMatch[0], " ").replace(/\b(kal|tomorrow|aaj|today)\b|कल|आज/gi, " ").replace(/\b(subah|morning|dopahar|afternoon|shaam|sham|evening|raat|night|am|pm)\b|सुबह|दोपहर|शाम|रात/gi, " ").trim();
 	return {
 		triggerAt: target.getTime(),
-		timeDisplay: `${dayPrefix}${timeLabel}`,
+		timeDisplay: formatDateTime(target, language),
 		hour24,
 		minute,
 		isTomorrow: resolvedTomorrow,
@@ -13486,9 +13613,9 @@ function handleGreeting(normalized, language) {
 		kind: "greeting",
 		success: true,
 		reply: pickReply(language, {
-			hinglish: "Namaste! Main NOVA hoon. Part 2 mein app launch, alarm, reminder, tasks aur confirmation controls ready hain.",
-			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 2 में ऐप खोलना, अलार्म, रिमाइंडर, टास्क और कन्फर्मेशन तैयार हैं।",
-			english: "Hello! I am NOVA. Part 2 supports app launching, alarms, reminders, tasks, and confirmation prompts."
+			hinglish: "Namaste! Main NOVA hoon. Part 3 mein native AlarmManager reminders, Snooze/Complete notifications, tasks aur app commands ready hain.",
+			hindi: "नमस्ते! मैं नोवा हूँ। पार्ट 3 में नेटिव रिमाइंडर, नोटिफिकेशन, टास्क और ऐप कमांड तैयार हैं।",
+			english: "Hello! I am NOVA. Part 3 supports native AlarmManager reminders, notification actions, tasks, and app commands."
 		})
 	};
 }
@@ -13499,9 +13626,9 @@ function handleWakeWordNotice(normalized, language) {
 		success: false,
 		roadmapPart: "Part 6–7",
 		reply: pickReply(language, {
-			hinglish: "Wake-word (\"Hey NOVA\") aur background listening abhi enable nahi hua hai. Yeh native Android Foreground Service aur local wake-word engine ke saath baad wale parts mein aayega.",
-			hindi: "वेक-वर्ड (\"Hey NOVA\") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। यह नेटिव एंड्रॉइड फोरग्राउंड सर्विस के साथ आगे के पार्ट्स में जुड़ेगा।",
-			english: "Background “Hey NOVA” wake-word listening is not implemented yet. It requires a native Android Foreground Service and local wake-word engine in later parts."
+			hinglish: "Wake-word (\"Hey NOVA\") aur background listening abhi enable nahi hua hai. Part 3 sirf AlarmManager reminders aur notifications cover karta hai.",
+			hindi: "वेक-वर्ड (\"Hey NOVA\") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। पार्ट 3 केवल अलार्म और रिमाइंडर नोटिफिकेशन के लिए है।",
+			english: "Background “Hey NOVA” wake-word listening is not implemented yet. Part 3 covers native AlarmManager reminders and notifications."
 		})
 	};
 }
@@ -13589,7 +13716,7 @@ function handleSensitiveAction(normalized, rawInput, language, context) {
 			})
 		};
 	}
-	if (/(clear|delete|cancel|remove|hatao|डिलीट).*(all\s+|saare\s+|sabhi\s+|सभी\s+)?(alarms|reminders|अलार्म|रिमाइंडर)/i.test(normalized)) {
+	if (/(clear|delete|cancel|remove|hatao|डिलीट).*(all\s+|saare\s+|sabhi\s+|सभी\s+)(alarms|reminders|अलार्म|रिमाइंडर)/i.test(normalized)) {
 		if (context.alarms.length === 0) return {
 			kind: "alarm",
 			success: false,
@@ -13605,9 +13732,9 @@ function handleSensitiveAction(normalized, rawInput, language, context) {
 			confirmation: {
 				actionType: "clear_alarms",
 				title: `Remove all ${context.alarms.length} alarms & reminders?`,
-				description: "This clears all alarms and reminders saved inside NOVA.",
+				description: "This cancels every scheduled AlarmManager reminder in NOVA.",
 				confirmLabel: "Remove all",
-				androidSnippet: "alarmHelper.clearLocalReminders()"
+				androidSnippet: "NovaReminders.cancelReminder(id)"
 			},
 			reply: pickReply(language, {
 				hinglish: `Saare ${context.alarms.length} alarms aur reminders hatane ke liye confirm kijiye.`,
@@ -13618,25 +13745,94 @@ function handleSensitiveAction(normalized, rawInput, language, context) {
 	}
 	return null;
 }
-function handleAlarmAndReminder(normalized, language, now) {
+function handleAlarmAndReminder(normalized, language, context) {
+	const now = context.now ?? /* @__PURE__ */ new Date();
+	if (/(show|list|read|view|batao|dikhao|बताओ|दिखाओ).*(upcoming\s+|my\s+|mere\s+|aane\s+wale\s+)?(reminders|alarms|रिमाइंडर|अलार्म)/i.test(normalized) || /(reminders|alarms|रिमाइंडर|अलार्म).*(batao|dikhao|kya\s+hai|list|बताओ|दिखाओ)/i.test(normalized) || /^(reminders|my reminders|upcoming reminders|mere reminders|रिमाइंडर)$/.test(normalized)) {
+		const pending = context.alarms.filter((a) => !a.completed).sort((a, b) => a.triggerAt - b.triggerAt);
+		if (pending.length === 0) return {
+			kind: "reminder_list",
+			success: true,
+			androidIntent: "NovaReminders.getReminders()",
+			reply: pickReply(language, {
+				hinglish: "Abhi koi upcoming reminder nahi hai. Boliye: \"Remind me to study tomorrow at 6 PM\".",
+				hindi: "अभी कोई आने वाला रिमाइंडर नहीं है। बोलिए: \"कल सुबह 7 बजे उठने की याद दिलाना\"।",
+				english: "You have no upcoming reminders. Say “Remind me to study tomorrow at 6 PM”."
+			})
+		};
+		const summary = pending.slice(0, 4).map((r) => `${r.label} (${r.timeDisplay})`).join(", ");
+		return {
+			kind: "reminder_list",
+			success: true,
+			androidIntent: "NovaReminders.getReminders()",
+			reply: pickReply(language, {
+				hinglish: `Aapke ${pending.length} upcoming reminders hain: ${summary}.`,
+				hindi: `आपके ${pending.length} आने वाले रिमाइंडर हैं: ${summary}।`,
+				english: `You have ${pending.length} upcoming ${pending.length === 1 ? "reminder" : "reminders"}: ${summary}.`
+			})
+		};
+	}
+	const cancelMatch = normalized.match(/(?:cancel|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:reminder|alarm)\b|(.+?)\s+(?:reminder|alarm)\s+(?:cancel|delete|remove|hatao|band)\s*(?:karo|kar do)?|(?:cancel|delete|remove)\s+(?:reminder|alarm)\s+(?:for\s+)?(.+)|(.+?)\s+(?:रिमाइंडर|अलार्म)\s+(?:कैंसल|रद्द|हटाओ|डिलीट)/i);
+	if (cancelMatch) {
+		const query = cleanLabelText(cancelMatch[1] ?? cancelMatch[2] ?? cancelMatch[3] ?? cancelMatch[4] ?? "");
+		const pending = context.alarms.filter((a) => !a.completed);
+		const matched = query ? pending.find((r) => r.label.toLowerCase().includes(query.toLowerCase())) : void 0;
+		if (!matched) return {
+			kind: "reminder_cancel",
+			success: false,
+			reply: pickReply(language, {
+				hinglish: query ? `"${query}" naam ka koi upcoming reminder nahi mila. "Show my upcoming reminders" bolkar list dekhein.` : "Kaun sa reminder cancel karna hai? Jaise: \"Cancel my study reminder\".",
+				hindi: query ? `"${query}" नाम का कोई रिमाइंडर नहीं मिला।` : "कौन सा रिमाइंडर हटाना है? जैसे: \"Cancel my study reminder\"।",
+				english: query ? `I could not find an upcoming reminder matching “${query}”.` : "Which reminder should I cancel? For example: “Cancel my study reminder”."
+			})
+		};
+		return {
+			kind: "reminder_cancel",
+			success: true,
+			cancelReminderId: matched.id,
+			androidIntent: `NovaReminders.cancelReminder({ id: "${matched.id}", alarmId: ${matched.alarmId ?? 0} })`,
+			reply: pickReply(language, {
+				hinglish: `"${matched.label}" (${matched.timeDisplay}) ka reminder cancel kar diya gaya hai.`,
+				hindi: `"${matched.label}" (${matched.timeDisplay}) का रिमाइंडर रद्द कर दिया गया है।`,
+				english: `Cancelled reminder “${matched.label}” scheduled for ${matched.timeDisplay}.`
+			})
+		};
+	}
 	const isAlarm = /\b(alarm|jago|utha|अलार्म)\b/i.test(normalized);
-	const isReminder = /\b(reminder|remind|yaad dila|yaad dilana|yaad rakh|रिमाइंडर|याद दिला|याद रखना)\b/i.test(normalized);
+	const isReminder = /\b(reminder|remind|yaad dila|yaad dilana|yaad rakh|ki yaad|रिमाइंडर|याद दिला|याद रखना)\b/i.test(normalized);
 	if (!isAlarm && !isReminder) return null;
 	const parsed = parseSpokenTime(normalized, language, now);
 	if (!parsed) return {
 		kind: isAlarm ? "alarm" : "reminder",
 		success: false,
 		reply: pickReply(language, {
-			hinglish: isAlarm ? "Alarm ka time samajh nahi aaya. Aise boliye: \"Kal subah 7 baje alarm lagao\"." : "Reminder ka time bataiye. Aise boliye: \"Shaam 5 baje video upload yaad dilana\".",
-			hindi: isAlarm ? "अलार्म का समय समझ नहीं आया। ऐसे बोलिए: \"कल सुबह 7 बजे अलार्म लगाओ\"। " : "रिमाइंडर का समय बताइए। ऐसे बोलिए: \"शाम 5 बजे वीडियो अपलोड याद दिलाना\"।",
-			english: isAlarm ? "Please include a time, for example: “Set an alarm for 7 am tomorrow”." : "Please include a time, for example: “Remind me at 5 pm to upload the video”."
+			hinglish: isAlarm ? "Alarm ka time samajh nahi aaya. Aise boliye: \"Kal subah 7 baje alarm lagao\"." : "Reminder ka time bataiye. Aise boliye: \"Remind me to study tomorrow at 6 PM\".",
+			hindi: isAlarm ? "अलार्म का समय समझ नहीं आया। ऐसे बोलिए: \"कल सुबह 7 बजे अलार्म लगाओ\"। " : "रिमाइंडर का समय बताइए। ऐसे बोलिए: \"कल सुबह 7 बजे मुझे उठने की याद दिलाना\"।",
+			english: isAlarm ? "Please include a valid time, for example: “Set an alarm for 7 am tomorrow”." : "Please include a valid time, for example: “Remind me to study tomorrow at 6 PM”."
 		})
 	};
-	let label = parsed.remainingText.replace(/\b(set|an|a|for|to|me|my|alarm|reminder|remind|lagao|laga do|set karo|karo|yaad|dilana|dila dena|dila|rakhna|batao|pe|par|ko|on|the|ka|ki|ke|please)\b/gi, " ").replace(/अलार्म|लगाओ|रिमाइंडर|याद|दिलाना|दिला|को|का|की|के|मुझे/g, " ");
+	if (parsed.error === "past") return {
+		kind: isAlarm ? "alarm" : "reminder",
+		success: false,
+		reply: pickReply(language, {
+			hinglish: "Yeh time nikal chuka hai. Kripya future date ya time bataiye.",
+			hindi: "यह समय बीत चुका है। कृपया आने वाला समय बताइए।",
+			english: "That time is in the past. Please choose a future date and time."
+		})
+	};
+	if (parsed.error === "invalid") return {
+		kind: isAlarm ? "alarm" : "reminder",
+		success: false,
+		reply: pickReply(language, {
+			hinglish: "Yeh time valid nahi hai. Sahi clock time boliye, jaise 7:30 AM ya shaam 6 baje.",
+			hindi: "यह समय सही नहीं है। कृपया सही समय बोलिए, जैसे सुबह 7:30 बजे।",
+			english: "That time is invalid. Please say a valid time such as 6 PM or 7:30 AM."
+		})
+	};
+	let label = parsed.remainingText.replace(/\b(set|an|a|for|to|me|my|mujhe|alarm|reminder|remind|lagao|laga do|set karo|karo|yaad|dilana|dila dena|dila|rakhna|batao|pe|par|ko|ki|ka|ke|on|the|please)\b/gi, " ").replace(/अलार्म|लगाओ|रिमाइंडर|याद|दिलाना|दिला|को|का|की|के|मुझे/g, " ");
 	label = cleanLabelText(label);
 	if (!label) label = isAlarm ? "NOVA Alarm" : "Reminder";
 	else label = label.charAt(0).toUpperCase() + label.slice(1);
-	const androidIntent = isAlarm ? `AlarmHelper.setAlarm(context, ${parsed.hour24}, ${parsed.minute}, "${label}")` : `AlarmHelper.scheduleReminder(context, ${parsed.triggerAt}L, "${label}")`;
+	const androidIntent = `NovaReminders.scheduleReminder({ title: "${label}", type: "${isAlarm ? "alarm" : "reminder"}", triggerAt: ${parsed.triggerAt} })`;
 	return {
 		kind: isAlarm ? "alarm" : "reminder",
 		success: true,
@@ -13645,16 +13841,18 @@ function handleAlarmAndReminder(normalized, language, now) {
 			type: isAlarm ? "alarm" : "reminder",
 			label,
 			timeDisplay: parsed.timeDisplay,
-			triggerAt: parsed.triggerAt
+			triggerAt: parsed.triggerAt,
+			completed: false,
+			snoozedCount: 0
 		},
 		reply: isAlarm ? pickReply(language, {
-			hinglish: `${parsed.timeDisplay} ka alarm (${label}) save ho gaya. Android app mein yeh AlarmClock Intent se system Clock mein set hoga.`,
-			hindi: `${parsed.timeDisplay} का अलार्म (${label}) सेव हो गया। एंड्रॉइड ऐप में यह सिस्टम क्लॉक में सेट होगा।`,
-			english: `Alarm “${label}” saved for ${parsed.timeDisplay}. On Android, this dispatches the permitted AlarmClock intent.`
+			hinglish: `Confirm: "${label}" alarm ${parsed.timeDisplay} ke liye schedule ho raha hai.`,
+			hindi: `पुष्टि: "${label}" अलार्म ${parsed.timeDisplay} के लिए सेट हो रहा है।`,
+			english: `Scheduled alarm “${label}” for ${parsed.timeDisplay}.`
 		}) : pickReply(language, {
-			hinglish: `${parsed.timeDisplay} par "${label}" ka reminder set kar diya gaya hai.`,
-			hindi: `${parsed.timeDisplay} पर "${label}" का रिमाइंडर सेट कर दिया गया है।`,
-			english: `Reminder “${label}” saved for ${parsed.timeDisplay}.`
+			hinglish: `Confirm: "${label}" reminder ${parsed.timeDisplay} ke liye set ho gaya hai.`,
+			hindi: `पुष्टि: "${label}" रिमाइंडर ${parsed.timeDisplay} के लिए सेट हो गया है।`,
+			english: `Confirmed reminder “${label}” for ${parsed.timeDisplay}.`
 		})
 	};
 }
@@ -13771,7 +13969,7 @@ function handleAppLaunch(normalized, language) {
 		reply: pickReply(language, {
 			hinglish: `${matchedApp.name} launch command tayar hai. Native Android app mein yeh PackageManager / permitted Intent se seedha open hoga.`,
 			hindi: `${matchedApp.name} खोलने का कमांड तैयार है। नेटिव एंड्रॉइड ऐप में यह सीधे खुल जाएगा।`,
-			english: `${matchedApp.name} launch intent is mapped. Browsers cannot open system apps directly, so this runs natively in Android Kotlin.`
+			english: `${matchedApp.name} launch intent is mapped. Browsers cannot open system apps directly, so this runs natively in Android.`
 		})
 	};
 }
@@ -13873,40 +14071,43 @@ function processNovaCommand(rawInput, language, context = {
 			english: "I did not hear a command. Please try again."
 		})
 	};
-	return handleGreeting(normalized, language) ?? handleWakeWordNotice(normalized, language) ?? handleSensitiveAction(normalized, rawInput, language, context) ?? handleTasks(normalized, language, context) ?? handleAlarmAndReminder(normalized, language, now) ?? handleWebAndSearch(normalized, rawInput, language) ?? handleAppLaunch(normalized, language) ?? handleTimeAndDate(normalized, language, now) ?? {
+	return handleGreeting(normalized, language) ?? handleWakeWordNotice(normalized, language) ?? handleSensitiveAction(normalized, rawInput, language, context) ?? handleTasks(normalized, language, context) ?? handleAlarmAndReminder(normalized, language, {
+		...context,
+		now
+	}) ?? handleWebAndSearch(normalized, rawInput, language) ?? handleAppLaunch(normalized, language) ?? handleTimeAndDate(normalized, language, now) ?? {
 		kind: "help",
 		success: false,
 		reply: pickReply(language, {
-			hinglish: "Yeh command samajh nahi aayi. Try karein: \"Calculator kholo\", \"Kal subah 7 baje alarm lagao\", \"Add task buy milk\", \"Aaj ke tasks batao\", ya \"Call mummy\".",
-			hindi: "यह कमांड समझ नहीं आई। बोलिए: \"कैलकुलेटर खोलो\", \"कल सुबह 7 बजे अलार्म लगाओ\", \"टास्क जोड़ो दूध लाना\", या \"आज के टास्क बताओ\"।",
-			english: "I did not understand that command. Try “Open Calculator”, “Set alarm for 7 am”, “Add task buy milk”, “Show my tasks”, or “Call Mom”."
+			hinglish: "Yeh command samajh nahi aayi. Try karein: \"Remind me to study tomorrow at 6 PM\", \"Show my upcoming reminders\", \"Cancel my study reminder\", ya \"Calculator kholo\".",
+			hindi: "यह कमांड समझ नहीं आई। बोलिए: \"कल सुबह 7 बजे मुझे उठने की याद दिलाना\", \"आने वाले रिमाइंडर बताओ\", या \"कैलकुलेटर खोलो\"।",
+			english: "I did not understand that command. Try “Remind me to study tomorrow at 6 PM”, “Show my upcoming reminders”, or “Cancel my study reminder”."
 		})
 	};
 }
 var QUICK_COMMANDS = [
 	{
-		label: "YouTube kholo",
-		command: "YouTube kholo"
+		label: "Study tomorrow 6 PM",
+		command: "Remind me to study tomorrow at 6 PM"
 	},
 	{
-		label: "Calculator kholo",
-		command: "Calculator kholo"
+		label: "Kal subah 7 baje uthna",
+		command: "Kal subah 7 baje mujhe uthne ki yaad dilana"
 	},
 	{
-		label: "Kal subah 7 baje alarm",
-		command: "Kal subah 7 baje alarm lagao"
+		label: "Upcoming reminders",
+		command: "Show my upcoming reminders"
 	},
 	{
-		label: "Shaam 5 baje reminder",
-		command: "Shaam 5 baje video upload yaad dilana"
+		label: "Cancel study reminder",
+		command: "Cancel my study reminder"
 	},
 	{
 		label: "Add task buy milk",
 		command: "Add task buy milk"
 	},
 	{
-		label: "Aaj ke tasks batao",
-		command: "Aaj ke tasks batao"
+		label: "YouTube kholo",
+		command: "YouTube kholo"
 	},
 	{
 		label: "Call Mummy",
@@ -14258,9 +14459,22 @@ function AndroidCodeView() {
 	});
 }
 // src/components/TasksAlarmsPanel.tsx
-function TasksAlarmsPanel({ tasks, alarms, onAddTask, onToggleTask, onDeleteTask, onDeleteAlarm }) {
+function toLocalDateTimeInput(epochMs) {
+	const d = new Date(epochMs);
+	const pad = (n) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function TasksAlarmsPanel({ tasks, alarms, notificationStatus, notificationFeedback, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification }) {
 	const [newTask, setNewTask] = import_react.useState("");
-	const pendingCount = tasks.filter((t) => !t.completed).length;
+	const [reminderFilter, setReminderFilter] = import_react.useState("pending");
+	const [editingId, setEditingId] = import_react.useState(null);
+	const [editTitle, setEditTitle] = import_react.useState("");
+	const [editDateTime, setEditDateTime] = import_react.useState("");
+	const [editError, setEditError] = import_react.useState(null);
+	const pendingTaskCount = tasks.filter((t) => !t.completed).length;
+	const pendingReminders = alarms.filter((a) => !a.completed).sort((a, b) => a.triggerAt - b.triggerAt);
+	const completedReminders = alarms.filter((a) => Boolean(a.completed)).sort((a, b) => (b.completedAt ?? b.triggerAt) - (a.completedAt ?? a.triggerAt));
+	const visibleReminders = reminderFilter === "pending" ? pendingReminders : completedReminders;
 	const handleAdd = (event) => {
 		event.preventDefault();
 		const cleaned = newTask.trim();
@@ -14268,117 +14482,278 @@ function TasksAlarmsPanel({ tasks, alarms, onAddTask, onToggleTask, onDeleteTask
 		onAddTask(cleaned);
 		setNewTask("");
 	};
+	const startEdit = (alarm) => {
+		setEditingId(alarm.id);
+		setEditTitle(alarm.label);
+		setEditDateTime(toLocalDateTimeInput(alarm.triggerAt));
+		setEditError(null);
+	};
+	const saveEdit = (event) => {
+		event.preventDefault();
+		if (!editingId) return;
+		const cleanTitle = editTitle.trim();
+		if (!cleanTitle) {
+			setEditError("Enter a reminder title.");
+			return;
+		}
+		const parsedMs = new Date(editDateTime).getTime();
+		if (!Number.isFinite(parsedMs)) {
+			setEditError("Enter a valid date and time.");
+			return;
+		}
+		if (parsedMs <= Date.now() + 500) {
+			setEditError("Reminder time must be in the future.");
+			return;
+		}
+		onUpdateAlarm(editingId, cleanTitle, parsedMs);
+		setEditingId(null);
+		setEditError(null);
+	};
+	const permissionLabel = notificationStatus.notifications === "granted" ? "Allowed" : notificationStatus.notifications === "denied" ? "Blocked" : notificationStatus.notifications === "unsupported" ? "Unavailable" : "Not requested";
+	const showExactAlarmButton = notificationStatus.platform === "android" && (notificationStatus.sdkInt ?? 0) >= 31 && !notificationStatus.exactAlarms;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 		className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-baseline justify-between gap-2",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+				className: "flex flex-wrap items-center justify-between gap-2",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 					className: "text-base font-semibold text-slate-900 dark:text-slate-50",
-					children: "Tasks"
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-					className: "text-xs text-slate-500 dark:text-slate-400 tabular-nums",
+					children: "Upcoming reminders"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums",
 					children: [
-						pendingCount,
+						pendingReminders.length,
 						" pending · ",
-						tasks.length,
-						" total"
+						completedReminders.length,
+						" completed ·",
+						" ",
+						notificationStatus.platform === "android" ? "Native AlarmManager" : "Web preview"
+					]
+				})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800",
+					role: "group",
+					"aria-label": "Filter reminders",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setReminderFilter("pending"),
+						className: `px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${reminderFilter === "pending" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+						children: "Pending"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setReminderFilter("completed"),
+						className: `px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${reminderFilter === "completed" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`,
+						children: "Completed"
+					})]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "text-xs text-slate-600 dark:text-slate-400",
+					children: [
+						"Notifications: ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "font-medium text-slate-800 dark:text-slate-200",
+							children: permissionLabel
+						}),
+						notificationStatus.platform === "android" ? ` · Exact alarms: ${notificationStatus.exactAlarms ? "Allowed" : "Inexact fallback"}` : ""
+					]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex flex-wrap items-center gap-2",
+					children: [
+						notificationStatus.notifications !== "granted" && notificationStatus.notifications !== "unsupported" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onRequestNotificationPermission,
+							className: "min-h-[34px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap",
+							children: "Allow notifications"
+						}),
+						showExactAlarmButton && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onOpenExactAlarmSettings,
+							className: "min-h-[34px] px-3 rounded-lg border border-amber-300 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors whitespace-nowrap",
+							children: "Enable exact alarms"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onSendTestNotification,
+							className: "min-h-[34px] px-3 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-medium hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap",
+							children: "Test notification"
+						})
 					]
 				})]
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-				onSubmit: handleAdd,
-				className: "mt-3 flex items-center gap-2",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-						htmlFor: "quick-task-input",
-						className: "sr-only",
-						children: "Add a task"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-						id: "quick-task-input",
-						type: "text",
-						value: newTask,
-						onChange: (e) => setNewTask(e.target.value),
-						placeholder: "Add a task...",
-						className: "flex-1 min-h-[38px] px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "submit",
-						"aria-label": "Add task",
-						className: "min-h-[38px] min-w-[38px] rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center hover:opacity-90 transition-opacity shrink-0",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "w-4 h-4" })
-					})
-				]
+			notificationFeedback && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				role: "status",
+				className: "mt-2 text-xs text-slate-600 dark:text-slate-300",
+				children: notificationFeedback
 			}),
-			tasks.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+			visibleReminders.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "mt-3 text-xs text-slate-500 dark:text-slate-400",
-				children: "Say “Add task buy milk” or add one above."
+				children: reminderFilter === "pending" ? "Try “Remind me to study tomorrow at 6 PM” or “Kal subah 7 baje mujhe uthne ki yaad dilana”." : "Completed reminders will appear here."
 			}) : /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
-				className: "mt-3 divide-y divide-slate-100 dark:divide-slate-800 max-h-48 overflow-y-auto",
-				children: tasks.map((task) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
-					className: "py-2 flex items-center justify-between gap-2",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onClick: () => onToggleTask(task.id),
-						className: "flex items-center gap-2.5 text-left min-w-0 flex-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded",
-						children: [task.completed ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Circle, { className: "w-4 h-4 text-slate-400 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: `text-sm truncate ${task.completed ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-800 dark:text-slate-200"}`,
-							children: task.title
+				className: "mt-3 divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto",
+				children: visibleReminders.map((alarm) => /* @__PURE__ */ import_jsx_runtime.jsx("li", {
+					className: "py-2.5",
+					children: editingId === alarm.id ? /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+						onSubmit: saveEdit,
+						className: "space-y-2",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "text",
+								value: editTitle,
+								onChange: (e) => setEditTitle(e.target.value),
+								placeholder: "Reminder title",
+								className: "w-full min-h-[36px] px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "datetime-local",
+								value: editDateTime,
+								onChange: (e) => setEditDateTime(e.target.value),
+								className: "w-full min-h-[36px] px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+							}),
+							editError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs text-red-600 dark:text-red-400",
+								children: editError
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "submit",
+									className: "min-h-[32px] px-3 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium",
+									children: "Save"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => {
+										setEditingId(null);
+										setEditError(null);
+									},
+									className: "min-h-[32px] px-3 rounded-md border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300",
+									children: "Cancel"
+								})]
+							})
+						]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-start justify-between gap-2",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-start gap-2.5 min-w-0 flex-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => onToggleAlarmComplete(alarm.id),
+								"aria-label": alarm.completed ? `Reopen ${alarm.label}` : `Mark ${alarm.label} completed`,
+								className: "mt-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-full",
+								children: alarm.completed ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Bell, { className: "w-4 h-4 text-sky-600 dark:text-sky-400" })
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: `text-sm font-medium truncate ${alarm.completed ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-800 dark:text-slate-200"}`,
+									children: alarm.label
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums",
+									children: [
+										alarm.timeDisplay,
+										" ·",
+										" ",
+										alarm.type === "alarm" ? "Alarm" : "Reminder",
+										alarm.snoozedCount ? ` · Snoozed ${alarm.snoozedCount}x` : ""
+									]
+								})]
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-0.5 shrink-0",
+							children: [!alarm.completed && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => onSnoozeAlarm(alarm.id),
+								"aria-label": `Snooze ${alarm.label} by 10 minutes`,
+								title: "Snooze +10m",
+								className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "w-3.5 h-3.5" })
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => startEdit(alarm),
+								"aria-label": `Edit ${alarm.label}`,
+								title: "Edit reminder",
+								className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Pencil, { className: "w-3.5 h-3.5" })
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => onDeleteAlarm(alarm.id),
+								"aria-label": `Delete ${alarm.label}`,
+								title: "Delete reminder",
+								className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "w-3.5 h-3.5" })
+							})]
 						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => onDeleteTask(task.id),
-						"aria-label": `Delete task ${task.title}`,
-						className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors shrink-0",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "w-3.5 h-3.5" })
-					})]
-				}, task.id))
+					})
+				}, alarm.id))
 			})
 		] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "pt-4 border-t border-slate-200 dark:border-slate-800",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-baseline justify-between gap-2",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-					className: "text-base font-semibold text-slate-900 dark:text-slate-50",
-					children: "Alarms & reminders"
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-					className: "text-xs text-slate-500 dark:text-slate-400 tabular-nums",
-					children: [alarms.length, " saved"]
-				})]
-			}), alarms.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-				className: "mt-2.5 text-xs text-slate-500 dark:text-slate-400",
-				children: "Try “Kal subah 7 baje alarm lagao” or “Shaam 5 baje video upload yaad dilana”."
-			}) : /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
-				className: "mt-3 divide-y divide-slate-100 dark:divide-slate-800 max-h-40 overflow-y-auto",
-				children: alarms.map((alarm) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
-					className: "py-2.5 flex items-center justify-between gap-2",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-start gap-2.5 min-w-0",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Bell, { className: "w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "min-w-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "text-sm font-medium text-slate-800 dark:text-slate-200 truncate",
-								children: alarm.label
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-								className: "text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums",
-								children: [
-									alarm.timeDisplay,
-									" ·",
-									" ",
-									alarm.type === "alarm" ? "Alarm" : "Reminder"
-								]
-							})]
-						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => onDeleteAlarm(alarm.id),
-						"aria-label": `Remove ${alarm.label}`,
-						className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors shrink-0",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "w-3.5 h-3.5" })
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-baseline justify-between gap-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-base font-semibold text-slate-900 dark:text-slate-50",
+						children: "Tasks"
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "text-xs text-slate-500 dark:text-slate-400 tabular-nums",
+						children: [
+							pendingTaskCount,
+							" pending · ",
+							tasks.length,
+							" total"
+						]
 					})]
-				}, alarm.id))
-			})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+					onSubmit: handleAdd,
+					className: "mt-3 flex items-center gap-2",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+							htmlFor: "quick-task-input",
+							className: "sr-only",
+							children: "Add a task"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							id: "quick-task-input",
+							type: "text",
+							value: newTask,
+							onChange: (e) => setNewTask(e.target.value),
+							placeholder: "Add a task...",
+							className: "flex-1 min-h-[38px] px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "submit",
+							"aria-label": "Add task",
+							className: "min-h-[38px] min-w-[38px] rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center hover:opacity-90 transition-opacity shrink-0",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "w-4 h-4" })
+						})
+					]
+				}),
+				tasks.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "mt-3 text-xs text-slate-500 dark:text-slate-400",
+					children: "Say “Add task buy milk” or add one above."
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+					className: "mt-3 divide-y divide-slate-100 dark:divide-slate-800 max-h-40 overflow-y-auto",
+					children: tasks.map((task) => /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+						className: "py-2 flex items-center justify-between gap-2",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => onToggleTask(task.id),
+							className: "flex items-center gap-2.5 text-left min-w-0 flex-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded",
+							children: [task.completed ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Circle, { className: "w-4 h-4 text-slate-400 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: `text-sm truncate ${task.completed ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-800 dark:text-slate-200"}`,
+								children: task.title
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => onDeleteTask(task.id),
+							"aria-label": `Delete task ${task.title}`,
+							className: "min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors shrink-0",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "w-3.5 h-3.5" })
+						})]
+					}, task.id))
+				})
+			]
 		})]
 	});
 }
@@ -14486,7 +14861,7 @@ var LANGUAGE_OPTIONS = [
 		label: "English"
 	}
 ];
-function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onDeleteAlarm, onOpenHistory, onOpenAndroid }) {
+function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onOpenHistory, onOpenAndroid }) {
 	const [typedCommand, setTypedCommand] = import_react.useState("");
 	const isListening = status === "listening";
 	const isResponding = status === "responding";
@@ -14506,7 +14881,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "flex flex-wrap items-center justify-between gap-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-						children: "Part 2 · Apps, alarms, tasks & confirmations"
+						children: "Part 3 · Native reminders, notifications & voice commands"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance",
 						children: "Speak to NOVA"
@@ -14692,10 +15067,18 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 				/* @__PURE__ */ import_jsx_runtime.jsx(TasksAlarmsPanel, {
 					tasks,
 					alarms,
+					notificationStatus,
+					notificationFeedback,
 					onAddTask,
 					onToggleTask,
 					onDeleteTask,
-					onDeleteAlarm
+					onUpdateAlarm,
+					onToggleAlarmComplete,
+					onSnoozeAlarm,
+					onDeleteAlarm,
+					onRequestNotificationPermission,
+					onOpenExactAlarmSettings,
+					onSendTestNotification
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6",
@@ -14809,6 +15192,8 @@ var KIND_LABELS = {
 	date: "Date",
 	alarm: "Alarm",
 	reminder: "Reminder",
+	reminder_list: "Reminder list",
+	reminder_cancel: "Reminder cancelled",
 	task_add: "Task added",
 	task_list: "Task list",
 	task_complete: "Task done",
@@ -14828,6 +15213,8 @@ function HistoryView({ history, ttsSupported, onReplayReply, onRerunCommand, onD
 			if (filter === "alarms_tasks" && ![
 				"alarm",
 				"reminder",
+				"reminder_list",
+				"reminder_cancel",
 				"task_add",
 				"task_list",
 				"task_complete"
@@ -15563,6 +15950,666 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		sampleWaveform
 	};
 }
+// node_modules/@capacitor/core/dist/index.js
+/*! Capacitor: https://capacitorjs.com/ - MIT License */
+var ExceptionCode;
+(function(ExceptionCode) {
+	/**
+	* API is not implemented.
+	*
+	* This usually means the API can't be used because it is not implemented for
+	* the current platform.
+	*/
+	ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
+	/**
+	* API is not available.
+	*
+	* This means the API can't be used right now because:
+	*   - it is currently missing a prerequisite, such as network connectivity
+	*   - it requires a particular platform or browser version
+	*/
+	ExceptionCode["Unavailable"] = "UNAVAILABLE";
+})(ExceptionCode || (ExceptionCode = {}));
+var CapacitorException = class extends Error {
+	constructor(message, code, data) {
+		super(message);
+		this.message = message;
+		this.code = code;
+		this.data = data;
+	}
+};
+var getPlatformId = (win) => {
+	var _a, _b;
+	if (win === null || win === void 0 ? void 0 : win.androidBridge) return "android";
+	else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) return "ios";
+	else return "web";
+};
+var createCapacitor = (win) => {
+	const capCustomPlatform = win.CapacitorCustomPlatform || null;
+	const cap = win.Capacitor || {};
+	const Plugins = cap.Plugins = cap.Plugins || {};
+	const getPlatform = () => {
+		return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
+	};
+	const isNativePlatform = () => getPlatform() !== "web";
+	const isPluginAvailable = (pluginName) => {
+		const plugin = registeredPlugins.get(pluginName);
+		if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) return true;
+		if (getPluginHeader(pluginName)) return true;
+		return false;
+	};
+	const getPluginHeader = (pluginName) => {
+		var _a;
+		return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find((h) => h.name === pluginName);
+	};
+	const handleError = (err) => win.console.error(err);
+	const registeredPlugins = /* @__PURE__ */ new Map();
+	const registerPlugin = (pluginName, jsImplementations = {}) => {
+		const registeredPlugin = registeredPlugins.get(pluginName);
+		if (registeredPlugin) {
+			console.warn(`Capacitor plugin "${pluginName}" already registered. Cannot register plugins twice.`);
+			return registeredPlugin.proxy;
+		}
+		const platform = getPlatform();
+		const pluginHeader = getPluginHeader(pluginName);
+		let jsImplementation;
+		const loadPluginImplementation = async () => {
+			if (!jsImplementation && platform in jsImplementations) jsImplementation = typeof jsImplementations[platform] === "function" ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
+			else if (capCustomPlatform !== null && !jsImplementation && "web" in jsImplementations) jsImplementation = typeof jsImplementations["web"] === "function" ? jsImplementation = await jsImplementations["web"]() : jsImplementation = jsImplementations["web"];
+			return jsImplementation;
+		};
+		const createPluginMethod = (impl, prop) => {
+			var _a, _b;
+			if (pluginHeader) {
+				const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find((m) => prop === m.name);
+				if (methodHeader) {
+					if (methodHeader.rtype === "promise") return (options) => cap.nativePromise(pluginName, prop.toString(), options);
+					else return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
+				} else if (impl) return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
+			} else if (impl) return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
+			else throw new CapacitorException(`"${pluginName}" plugin is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+		};
+		const createPluginMethodWrapper = (prop) => {
+			let remove;
+			const wrapper = (...args) => {
+				const p = loadPluginImplementation().then((impl) => {
+					const fn = createPluginMethod(impl, prop);
+					if (fn) {
+						const p = fn(...args);
+						remove = p === null || p === void 0 ? void 0 : p.remove;
+						return p;
+					} else throw new CapacitorException(`"${pluginName}.${prop}()" is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+				});
+				if (prop === "addListener") p.remove = async () => remove();
+				return p;
+			};
+			wrapper.toString = () => `${prop.toString()}() { [capacitor code] }`;
+			Object.defineProperty(wrapper, "name", {
+				value: prop,
+				writable: false,
+				configurable: false
+			});
+			return wrapper;
+		};
+		const addListener = createPluginMethodWrapper("addListener");
+		const removeListener = createPluginMethodWrapper("removeListener");
+		const addListenerNative = (eventName, callback) => {
+			const call = addListener({ eventName }, callback);
+			const remove = async () => {
+				const callbackId = await call;
+				removeListener({
+					eventName,
+					callbackId
+				}, callback);
+			};
+			const p = new Promise((resolve) => call.then(() => resolve({ remove })));
+			p.remove = async () => {
+				console.warn(`Using addListener() without 'await' is deprecated.`);
+				await remove();
+			};
+			return p;
+		};
+		const proxy = new Proxy({}, { get(_, prop) {
+			switch (prop) {
+				case "$$typeof": return;
+				case "toJSON": return () => ({});
+				case "addListener": return pluginHeader ? addListenerNative : addListener;
+				case "removeListener": return removeListener;
+				default: return createPluginMethodWrapper(prop);
+			}
+		} });
+		Plugins[pluginName] = proxy;
+		registeredPlugins.set(pluginName, {
+			name: pluginName,
+			proxy,
+			platforms: /* @__PURE__ */ new Set([...Object.keys(jsImplementations), ...pluginHeader ? [platform] : []])
+		});
+		return proxy;
+	};
+	if (!cap.convertFileSrc) cap.convertFileSrc = (filePath) => filePath;
+	cap.getPlatform = getPlatform;
+	cap.handleError = handleError;
+	cap.isNativePlatform = isNativePlatform;
+	cap.isPluginAvailable = isPluginAvailable;
+	cap.registerPlugin = registerPlugin;
+	cap.Exception = CapacitorException;
+	cap.DEBUG = !!cap.DEBUG;
+	cap.isLoggingEnabled = !!cap.isLoggingEnabled;
+	return cap;
+};
+var initCapacitorGlobal = (win) => win.Capacitor = createCapacitor(win);
+var Capacitor = /*#__PURE__*/ initCapacitorGlobal(typeof globalThis !== "undefined" ? globalThis : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : {});
+var registerPlugin = Capacitor.registerPlugin;
+/**
+* Base class web plugins should extend.
+*/
+var WebPlugin = class {
+	constructor() {
+		this.listeners = {};
+		this.retainedEventArguments = {};
+		this.windowListeners = {};
+	}
+	addListener(eventName, listenerFunc) {
+		let firstListener = false;
+		if (!this.listeners[eventName]) {
+			this.listeners[eventName] = [];
+			firstListener = true;
+		}
+		this.listeners[eventName].push(listenerFunc);
+		const windowListener = this.windowListeners[eventName];
+		if (windowListener && !windowListener.registered) this.addWindowListener(windowListener);
+		if (firstListener) this.sendRetainedArgumentsForEvent(eventName);
+		const remove = async () => this.removeListener(eventName, listenerFunc);
+		return Promise.resolve({ remove });
+	}
+	async removeAllListeners() {
+		this.listeners = {};
+		for (const listener in this.windowListeners) this.removeWindowListener(this.windowListeners[listener]);
+		this.windowListeners = {};
+	}
+	notifyListeners(eventName, data, retainUntilConsumed) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) {
+			if (retainUntilConsumed) {
+				let args = this.retainedEventArguments[eventName];
+				if (!args) args = [];
+				args.push(data);
+				this.retainedEventArguments[eventName] = args;
+			}
+			return;
+		}
+		listeners.forEach((listener) => listener(data));
+	}
+	hasListeners(eventName) {
+		var _a;
+		return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
+	}
+	registerWindowListener(windowEventName, pluginEventName) {
+		this.windowListeners[pluginEventName] = {
+			registered: false,
+			windowEventName,
+			pluginEventName,
+			handler: (event) => {
+				this.notifyListeners(pluginEventName, event);
+			}
+		};
+	}
+	unimplemented(msg = "not implemented") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unimplemented);
+	}
+	unavailable(msg = "not available") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unavailable);
+	}
+	async removeListener(eventName, listenerFunc) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) return;
+		const index = listeners.indexOf(listenerFunc);
+		this.listeners[eventName].splice(index, 1);
+		if (!this.listeners[eventName].length) this.removeWindowListener(this.windowListeners[eventName]);
+	}
+	addWindowListener(handle) {
+		window.addEventListener(handle.windowEventName, handle.handler);
+		handle.registered = true;
+	}
+	removeWindowListener(handle) {
+		if (!handle) return;
+		window.removeEventListener(handle.windowEventName, handle.handler);
+		handle.registered = false;
+	}
+	sendRetainedArgumentsForEvent(eventName) {
+		const args = this.retainedEventArguments[eventName];
+		if (!args) return;
+		delete this.retainedEventArguments[eventName];
+		args.forEach((arg) => {
+			this.notifyListeners(eventName, arg);
+		});
+	}
+};
+/******** END WEB VIEW PLUGIN ********/
+/******** COOKIES PLUGIN ********/
+/**
+* Safely web encode a string value (inspired by js-cookie)
+* @param str The string value to encode
+*/
+var encode = (str) => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
+/**
+* Safely web decode a string value (inspired by js-cookie)
+* @param str The string value to decode
+*/
+var decode = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
+var CapacitorCookiesPluginWeb = class extends WebPlugin {
+	async getCookies() {
+		const cookies = document.cookie;
+		const cookieMap = {};
+		cookies.split(";").forEach((cookie) => {
+			if (cookie.length <= 0) return;
+			let [key, value] = cookie.replace(/=/, "CAP_COOKIE").split("CAP_COOKIE");
+			key = decode(key).trim();
+			value = decode(value).trim();
+			cookieMap[key] = value;
+		});
+		return cookieMap;
+	}
+	async setCookie(options) {
+		try {
+			const encodedKey = encode(options.key);
+			const encodedValue = encode(options.value);
+			const expires = options.expires ? `; expires=${options.expires.replace("expires=", "")}` : "";
+			const path = (options.path || "/").replace("path=", "");
+			const domain = options.url != null && options.url.length > 0 ? `domain=${options.url}` : "";
+			document.cookie = `${encodedKey}=${encodedValue || ""}${expires}; path=${path}; ${domain};`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async deleteCookie(options) {
+		try {
+			document.cookie = `${options.key}=; Max-Age=0`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearCookies() {
+		try {
+			const cookies = document.cookie.split(";") || [];
+			for (const cookie of cookies) document.cookie = cookie.replace(/^ +/, "").replace(/=.*/, `=;expires=${(/* @__PURE__ */ new Date()).toUTCString()};path=/`);
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearAllCookies() {
+		try {
+			await this.clearCookies();
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+};
+registerPlugin("CapacitorCookies", { web: () => new CapacitorCookiesPluginWeb() });
+/**
+* Read in a Blob value and return it as a base64 string
+* @param blob The blob value to convert to a base64 string
+*/
+var readBlobAsBase64 = async (blob) => new Promise((resolve, reject) => {
+	const reader = new FileReader();
+	reader.onload = () => {
+		const base64String = reader.result;
+		resolve(base64String.indexOf(",") >= 0 ? base64String.split(",")[1] : base64String);
+	};
+	reader.onerror = (error) => reject(error);
+	reader.readAsDataURL(blob);
+});
+/**
+* Normalize an HttpHeaders map by lowercasing all of the values
+* @param headers The HttpHeaders object to normalize
+*/
+var normalizeHttpHeaders = (headers = {}) => {
+	const originalKeys = Object.keys(headers);
+	return Object.keys(headers).map((k) => k.toLocaleLowerCase()).reduce((acc, key, index) => {
+		acc[key] = headers[originalKeys[index]];
+		return acc;
+	}, {});
+};
+/**
+* Builds a string of url parameters that
+* @param params A map of url parameters
+* @param shouldEncode true if you should encodeURIComponent() the values (true by default)
+*/
+var buildUrlParams = (params, shouldEncode = true) => {
+	if (!params) return null;
+	return Object.entries(params).reduce((accumulator, entry) => {
+		const [key, value] = entry;
+		let encodedValue;
+		let item;
+		if (Array.isArray(value)) {
+			item = "";
+			value.forEach((str) => {
+				encodedValue = shouldEncode ? encodeURIComponent(str) : str;
+				item += `${key}=${encodedValue}&`;
+			});
+			item.slice(0, -1);
+		} else {
+			encodedValue = shouldEncode ? encodeURIComponent(value) : value;
+			item = `${key}=${encodedValue}`;
+		}
+		return `${accumulator}&${item}`;
+	}, "").substr(1);
+};
+/**
+* Build the RequestInit object based on the options passed into the initial request
+* @param options The Http plugin options
+* @param extra Any extra RequestInit values
+*/
+var buildRequestInit = (options, extra = {}) => {
+	const output = Object.assign({
+		method: options.method || "GET",
+		headers: options.headers
+	}, extra);
+	const type = normalizeHttpHeaders(options.headers)["content-type"] || "";
+	if (typeof options.data === "string") output.body = options.data;
+	else if (type.includes("application/x-www-form-urlencoded")) {
+		const params = new URLSearchParams();
+		for (const [key, value] of Object.entries(options.data || {})) params.set(key, value);
+		output.body = params.toString();
+	} else if (type.includes("multipart/form-data") || options.data instanceof FormData) {
+		const form = new FormData();
+		if (options.data instanceof FormData) options.data.forEach((value, key) => {
+			form.append(key, value);
+		});
+		else for (const key of Object.keys(options.data)) form.append(key, options.data[key]);
+		output.body = form;
+		const headers = new Headers(output.headers);
+		headers.delete("content-type");
+		output.headers = headers;
+	} else if (type.includes("application/json") || typeof options.data === "object") output.body = JSON.stringify(options.data);
+	return output;
+};
+var CapacitorHttpPluginWeb = class extends WebPlugin {
+	/**
+	* Perform an Http request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async request(options) {
+		const requestInit = buildRequestInit(options, options.webFetchExtra);
+		const urlParams = buildUrlParams(options.params, options.shouldEncodeUrlParams);
+		const url = urlParams ? `${options.url}?${urlParams}` : options.url;
+		const response = await fetch(url, requestInit);
+		const contentType = response.headers.get("content-type") || "";
+		let { responseType = "text" } = response.ok ? options : {};
+		if (contentType.includes("application/json")) responseType = "json";
+		let data;
+		let blob;
+		switch (responseType) {
+			case "arraybuffer":
+			case "blob":
+				blob = await response.blob();
+				data = await readBlobAsBase64(blob);
+				break;
+			case "json":
+				data = await response.json();
+				break;
+			default: data = await response.text();
+		}
+		const headers = {};
+		response.headers.forEach((value, key) => {
+			headers[key] = value;
+		});
+		return {
+			data,
+			headers,
+			status: response.status,
+			url: response.url
+		};
+	}
+	/**
+	* Perform an Http GET request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async get(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "GET" }));
+	}
+	/**
+	* Perform an Http POST request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async post(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "POST" }));
+	}
+	/**
+	* Perform an Http PUT request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async put(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PUT" }));
+	}
+	/**
+	* Perform an Http PATCH request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async patch(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PATCH" }));
+	}
+	/**
+	* Perform an Http DELETE request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async delete(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "DELETE" }));
+	}
+};
+registerPlugin("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb() });
+// src/lib/novaRemindersBridge.ts
+var NovaRemindersPlugin = registerPlugin("NovaReminders");
+function isNativeAndroid() {
+	return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+function generateUniqueAlarmId() {
+	return Math.floor(2e3 + Date.now() % 9e5 + Math.random() * 900);
+}
+function formatReminderDateTime(triggerAt, locale = "en-IN") {
+	const date = new Date(triggerAt);
+	return `${date.toLocaleDateString(locale, {
+		weekday: "short",
+		day: "numeric",
+		month: "short"
+	})} · ${date.toLocaleTimeString(locale, {
+		hour: "numeric",
+		minute: "2-digit",
+		hour12: true
+	})}`;
+}
+async function getReminderPermissionStatus() {
+	if (isNativeAndroid()) try {
+		return await NovaRemindersPlugin.getPermissionStatus();
+	} catch {
+		return {
+			platform: "android",
+			notifications: "prompt",
+			exactAlarms: false
+		};
+	}
+	if (typeof window === "undefined" || !("Notification" in window)) return {
+		platform: "web",
+		notifications: "unsupported",
+		exactAlarms: false
+	};
+	return {
+		platform: "web",
+		notifications: Notification.permission === "granted" ? "granted" : Notification.permission === "denied" ? "denied" : "prompt",
+		exactAlarms: false
+	};
+}
+async function requestReminderNotificationPermission() {
+	if (isNativeAndroid()) return NovaRemindersPlugin.requestNotificationPermission();
+	if (typeof window === "undefined" || !("Notification" in window)) return {
+		notifications: "unsupported",
+		exactAlarms: false
+	};
+	try {
+		const result = await Notification.requestPermission();
+		return {
+			notifications: result === "granted" ? "granted" : result === "denied" ? "denied" : "prompt",
+			exactAlarms: false
+		};
+	} catch {
+		return {
+			notifications: "denied",
+			exactAlarms: false
+		};
+	}
+}
+async function openExactAlarmSettings() {
+	if (!isNativeAndroid()) return false;
+	try {
+		const res = await NovaRemindersPlugin.openExactAlarmSettings();
+		return Boolean(res.opened);
+	} catch {
+		return false;
+	}
+}
+async function scheduleNativeReminder(alarm) {
+	const alarmId = alarm.alarmId ?? generateUniqueAlarmId();
+	if (alarm.triggerAt <= Date.now() + 500) return {
+		scheduled: false,
+		exact: false,
+		alarmId,
+		error: "Reminder time must be in the future."
+	};
+	if (!isNativeAndroid()) return {
+		scheduled: true,
+		exact: false,
+		alarmId
+	};
+	try {
+		const res = await NovaRemindersPlugin.scheduleReminder({
+			id: alarm.id,
+			alarmId,
+			title: alarm.label,
+			type: alarm.type,
+			triggerAt: alarm.triggerAt
+		});
+		return {
+			scheduled: res.scheduled,
+			exact: res.exact,
+			alarmId: res.alarmId
+		};
+	} catch (err) {
+		return {
+			scheduled: false,
+			exact: false,
+			alarmId,
+			error: err instanceof Error ? err.message : "Unable to schedule native alarm."
+		};
+	}
+}
+async function updateNativeReminder(alarm) {
+	if (!isNativeAndroid()) return scheduleNativeReminder(alarm);
+	try {
+		const res = await NovaRemindersPlugin.updateReminder({
+			id: alarm.id,
+			alarmId: alarm.alarmId,
+			title: alarm.label,
+			type: alarm.type,
+			triggerAt: alarm.triggerAt
+		});
+		return {
+			scheduled: res.scheduled,
+			exact: res.exact,
+			alarmId: res.alarmId
+		};
+	} catch (err) {
+		return {
+			scheduled: false,
+			exact: false,
+			alarmId: alarm.alarmId ?? generateUniqueAlarmId(),
+			error: err instanceof Error ? err.message : "Unable to update native alarm."
+		};
+	}
+}
+async function cancelNativeReminder(id, alarmId) {
+	if (!isNativeAndroid()) return;
+	try {
+		await NovaRemindersPlugin.cancelReminder({
+			id,
+			alarmId
+		});
+	} catch {}
+}
+async function completeNativeReminder(id, completed) {
+	if (!isNativeAndroid()) return;
+	try {
+		await NovaRemindersPlugin.completeReminder({
+			id,
+			completed
+		});
+	} catch {}
+}
+async function snoozeNativeReminder(id, minutes = 10) {
+	const fallbackTrigger = Date.now() + minutes * 60 * 1e3;
+	if (!isNativeAndroid()) return {
+		snoozed: true,
+		exact: false,
+		triggerAt: fallbackTrigger
+	};
+	try {
+		return await NovaRemindersPlugin.snoozeReminder({
+			id,
+			minutes
+		});
+	} catch {
+		return {
+			snoozed: false,
+			exact: false,
+			triggerAt: fallbackTrigger
+		};
+	}
+}
+async function fetchNativeReminders(locale = "en-IN") {
+	if (!isNativeAndroid()) return null;
+	try {
+		return ((await NovaRemindersPlugin.getReminders()).reminders ?? []).map((item) => ({
+			id: item.id,
+			alarmId: item.alarmId,
+			type: item.type === "alarm" ? "alarm" : "reminder",
+			label: item.title,
+			triggerAt: item.triggerAt,
+			timeDisplay: formatReminderDateTime(item.triggerAt, locale),
+			completed: Boolean(item.completed),
+			completedAt: item.completedAt || void 0,
+			snoozedCount: item.snoozedCount || 0,
+			createdAt: item.createdAt || Date.now()
+		}));
+	} catch {
+		return null;
+	}
+}
+async function sendTestNotification() {
+	if (isNativeAndroid()) try {
+		return await NovaRemindersPlugin.sendTestNotification();
+	} catch (err) {
+		return {
+			sent: false,
+			reason: err instanceof Error ? err.message : "Native test notification failed."
+		};
+	}
+	if (typeof window === "undefined" || !("Notification" in window)) return {
+		sent: false,
+		reason: "Browser notifications are not supported here. Install the Android APK to test native AlarmManager notifications."
+	};
+	if (Notification.permission !== "granted") return {
+		sent: false,
+		reason: "Allow notification permission first to send a test notification."
+	};
+	try {
+		new Notification("NOVA AI Test", { body: "Web notification preview works. Snooze & Complete actions run natively on Android APK." });
+		return { sent: true };
+	} catch {
+		return {
+			sent: false,
+			reason: "This browser preview sandbox blocks system notifications. Install the Android APK to test native notifications."
+		};
+	}
+}
 // src/lib/storage.ts
 var HISTORY_KEY = "nova_part1_history_v1";
 var SETTINGS_KEY = "nova_part1_settings_v1";
@@ -15673,6 +16720,12 @@ function App() {
 	const [alarms, setAlarms] = import_react.useState(() => loadAlarms());
 	const [latestEntry, setLatestEntry] = import_react.useState(null);
 	const [pendingConfirmation, setPendingConfirmation] = import_react.useState(null);
+	const [notificationStatus, setNotificationStatus] = import_react.useState({
+		platform: isNativeAndroid() ? "android" : "web",
+		notifications: "prompt",
+		exactAlarms: false
+	});
+	const [notificationFeedback, setNotificationFeedback] = import_react.useState(null);
 	import_react.useEffect(() => {
 		document.documentElement.classList.toggle("dark", settings.theme === "dark");
 		saveSettings(settings);
@@ -15686,6 +16739,20 @@ function App() {
 	import_react.useEffect(() => {
 		saveAlarms(alarms);
 	}, [alarms]);
+	const syncNativeState = import_react.useCallback(async () => {
+		const status = await getReminderPermissionStatus();
+		setNotificationStatus(status);
+		const nativeReminders = await fetchNativeReminders(settings.language);
+		if (nativeReminders) setAlarms(nativeReminders);
+	}, [settings.language]);
+	import_react.useEffect(() => {
+		syncNativeState();
+		const handleVisibility = () => {
+			if (document.visibilityState === "visible") syncNativeState();
+		};
+		document.addEventListener("visibilitychange", handleVisibility);
+		return () => document.removeEventListener("visibilitychange", handleVisibility);
+	}, [syncNativeState]);
 	const executeCommandRef = import_react.useRef(() => {});
 	const speech = useSpeechAssistant({
 		settings,
@@ -15693,6 +16760,12 @@ function App() {
 			executeCommandRef.current(transcript, "voice");
 		}, [])
 	});
+	const showTransientNotificationFeedback = import_react.useCallback((msg) => {
+		setNotificationFeedback(msg);
+		window.setTimeout(() => {
+			setNotificationFeedback((prev) => prev === msg ? null : prev);
+		}, 5e3);
+	}, []);
 	const executeCommand = import_react.useCallback((rawText, source) => {
 		const cleaned = rawText.trim();
 		if (!cleaned) return;
@@ -15716,12 +16789,32 @@ function App() {
 			completedAt: Date.now()
 		} : t));
 		if (result.addAlarm) {
+			const alarmId = generateUniqueAlarmId();
 			const nextAlarm = {
 				id: `alarm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+				alarmId,
 				...result.addAlarm,
+				completed: false,
+				snoozedCount: 0,
 				createdAt: Date.now()
 			};
 			setAlarms((prev) => [nextAlarm, ...prev]);
+			scheduleNativeReminder(nextAlarm).then((outcome) => {
+				if (!outcome.scheduled && outcome.error) showTransientNotificationFeedback(outcome.error);
+				else {
+					setAlarms((prev) => prev.map((item) => item.id === nextAlarm.id ? {
+						...item,
+						alarmId: outcome.alarmId,
+						exactScheduled: outcome.exact
+					} : item));
+					if (isNativeAndroid() && !outcome.exact) showTransientNotificationFeedback("Reminder scheduled with inexact timing. Enable exact alarms for minute-level accuracy.");
+				}
+			});
+		}
+		if (result.cancelReminderId) {
+			const target = alarms.find((a) => a.id === result.cancelReminderId);
+			setAlarms((prev) => prev.filter((a) => a.id !== result.cancelReminderId));
+			cancelNativeReminder(result.cancelReminderId, target?.alarmId);
 		}
 		if (result.confirmation) setPendingConfirmation({
 			id: `confirm-${Date.now()}`,
@@ -15749,6 +16842,7 @@ function App() {
 	}, [
 		alarms,
 		settings.language,
+		showTransientNotificationFeedback,
 		speech,
 		tasks
 	]);
@@ -15762,8 +16856,11 @@ function App() {
 			setTasks([]);
 			reply = settings.language === "hi-IN" ? "सभी टास्क हटा दिए गए।" : settings.language === "en-IN" ? "Saare tasks delete kar diye gaye." : "All tasks have been deleted.";
 		} else if (pendingConfirmation.actionType === "clear_alarms") {
+			alarms.forEach((alarm) => {
+				cancelNativeReminder(alarm.id, alarm.alarmId);
+			});
 			setAlarms([]);
-			reply = settings.language === "hi-IN" ? "सभी अलार्म और रिमाइंडर हटा दिए गए।" : settings.language === "en-IN" ? "Saare alarms aur reminders hata diye gaye." : "All alarms and reminders have been cleared.";
+			reply = settings.language === "hi-IN" ? "सभी अलार्म और रिमाइंडर हटा दिए गए।" : settings.language === "en-IN" ? "Saare alarms aur reminders hata diye gaye." : "All alarms and reminders have been cancelled.";
 		} else if (pendingConfirmation.actionType === "call") reply = settings.language === "hi-IN" ? "कॉल की पुष्टि हो गई। एंड्रॉइड ऐप में डायलर खुलेगा।" : settings.language === "en-IN" ? "Call confirmed. Native Android app mein ACTION_DIAL dialer khulega." : "Call confirmed. On Android, this opens the dialer for you to place the call.";
 		else if (pendingConfirmation.actionType === "message") reply = settings.language === "hi-IN" ? "मैसेज ड्राफ्ट की पुष्टि हो गई। एंड्रॉइड ऐप में मैसेज ऐप खुलेगा।" : settings.language === "en-IN" ? "Message confirmed. Native Android app mein message draft open hoga." : "Message draft confirmed. On Android, this opens your messaging app.";
 		setPendingConfirmation(null);
@@ -15797,8 +16894,76 @@ function App() {
 	const handleDeleteTask = (id) => {
 		setTasks((prev) => prev.filter((t) => t.id !== id));
 	};
+	const handleUpdateAlarm = (id, title, triggerAt) => {
+		const existing = alarms.find((a) => a.id === id);
+		if (!existing) return;
+		const updated = {
+			...existing,
+			label: title,
+			triggerAt,
+			timeDisplay: formatReminderDateTime(triggerAt, settings.language),
+			completed: false,
+			completedAt: void 0
+		};
+		setAlarms((prev) => prev.map((a) => a.id === id ? updated : a));
+		updateNativeReminder(updated).then((outcome) => {
+			if (!outcome.scheduled && outcome.error) showTransientNotificationFeedback(outcome.error);
+			else showTransientNotificationFeedback(`Updated “${title}” for ${updated.timeDisplay}.`);
+		});
+	};
+	const handleToggleAlarmComplete = (id) => {
+		const existing = alarms.find((a) => a.id === id);
+		if (!existing) return;
+		const nextCompleted = !existing.completed;
+		setAlarms((prev) => prev.map((a) => a.id === id ? {
+			...a,
+			completed: nextCompleted,
+			completedAt: nextCompleted ? Date.now() : void 0
+		} : a));
+		completeNativeReminder(id, nextCompleted);
+	};
+	const handleSnoozeAlarm = (id) => {
+		const existing = alarms.find((a) => a.id === id);
+		if (!existing) return;
+		snoozeNativeReminder(id, 10).then((res) => {
+			const nextTriggerAt = res.triggerAt;
+			const nextDisplay = formatReminderDateTime(nextTriggerAt, settings.language);
+			setAlarms((prev) => prev.map((a) => a.id === id ? {
+				...a,
+				triggerAt: nextTriggerAt,
+				timeDisplay: nextDisplay,
+				completed: false,
+				completedAt: void 0,
+				snoozedCount: res.snoozedCount ?? (a.snoozedCount ?? 0) + 1,
+				exactScheduled: res.exact
+			} : a));
+			showTransientNotificationFeedback(`Snoozed “${existing.label}” by 10 minutes (${nextDisplay}).`);
+		});
+	};
 	const handleDeleteAlarm = (id) => {
+		const target = alarms.find((a) => a.id === id);
 		setAlarms((prev) => prev.filter((a) => a.id !== id));
+		cancelNativeReminder(id, target?.alarmId);
+	};
+	const handleRequestNotificationPermission = () => {
+		requestReminderNotificationPermission().then((res) => {
+			setNotificationStatus((prev) => ({
+				...prev,
+				notifications: res.notifications,
+				exactAlarms: res.exactAlarms
+			}));
+			showTransientNotificationFeedback(res.notifications === "granted" ? "Notifications enabled." : "Notification permission not granted.");
+		});
+	};
+	const handleOpenExactAlarmSettings = () => {
+		openExactAlarmSettings().then((opened) => {
+			if (opened) showTransientNotificationFeedback("Allow Alarms & Reminders in Android Settings, then return to NOVA.");
+		});
+	};
+	const handleSendTestNotification = () => {
+		sendTestNotification().then((res) => {
+			showTransientNotificationFeedback(res.sent ? "Test notification sent." : res.reason ?? "Could not send test notification.");
+		});
 	};
 	const isActiveAudio = speech.status === "listening" || speech.status === "responding" || speech.status === "processing";
 	const displayStatus = pendingConfirmation ? "awaiting-confirmation" : speech.status;
@@ -15890,6 +17055,8 @@ function App() {
 						recentHistory: history.slice(0, 4),
 						tasks,
 						alarms,
+						notificationStatus,
+						notificationFeedback,
 						pendingConfirmation,
 						sampleWaveform: speech.sampleWaveform,
 						onMicToggle: handleMicToggle,
@@ -15902,7 +17069,13 @@ function App() {
 						onAddTask: handleAddTaskDirect,
 						onToggleTask: handleToggleTask,
 						onDeleteTask: handleDeleteTask,
+						onUpdateAlarm: handleUpdateAlarm,
+						onToggleAlarmComplete: handleToggleAlarmComplete,
+						onSnoozeAlarm: handleSnoozeAlarm,
 						onDeleteAlarm: handleDeleteAlarm,
+						onRequestNotificationPermission: handleRequestNotificationPermission,
+						onOpenExactAlarmSettings: handleOpenExactAlarmSettings,
+						onSendTestNotification: handleSendTestNotification,
 						onOpenHistory: () => setActiveTab("history"),
 						onOpenAndroid: () => setActiveTab("android")
 					}),

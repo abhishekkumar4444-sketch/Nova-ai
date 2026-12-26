@@ -11,6 +11,19 @@ export type AssistantStatus =
 
 export type MicPermissionState = 'prompt' | 'granted' | 'denied' | 'unsupported';
 
+export type NotificationPermissionState =
+  | 'prompt'
+  | 'granted'
+  | 'denied'
+  | 'unsupported';
+
+export interface ReminderPermissionStatus {
+  platform: 'android' | 'web';
+  sdkInt?: number;
+  notifications: NotificationPermissionState;
+  exactAlarms: boolean;
+}
+
 export type CommandKind =
   | 'open_url'
   | 'open_app'
@@ -18,6 +31,8 @@ export type CommandKind =
   | 'date'
   | 'alarm'
   | 'reminder'
+  | 'reminder_list'
+  | 'reminder_cancel'
   | 'task_add'
   | 'task_list'
   | 'task_complete'
@@ -38,10 +53,15 @@ export interface NovaTask {
 
 export interface NovaAlarm {
   id: string;
+  alarmId?: number;
   type: 'alarm' | 'reminder';
   label: string;
   timeDisplay: string;
   triggerAt: number;
+  completed?: boolean;
+  completedAt?: number;
+  snoozedCount?: number;
+  exactScheduled?: boolean;
   createdAt: number;
 }
 
@@ -78,6 +98,7 @@ export interface CommandResult {
   addTask?: { title: string };
   completeTaskId?: string;
   addAlarm?: Omit<NovaAlarm, 'id' | 'createdAt'>;
+  cancelReminderId?: string;
   confirmation?: Omit<PendingConfirmation, 'id'>;
 }
 

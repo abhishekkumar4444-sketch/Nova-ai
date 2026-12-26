@@ -96,11 +96,11 @@ export function handleGreeting(
     success: true,
     reply: pickReply(language, {
       hinglish:
-        'Namaste! Main NOVA hoon. Part 2 mein app launch, alarm, reminder, tasks aur confirmation controls ready hain.',
+        'Namaste! Main NOVA hoon. Part 3 mein native AlarmManager reminders, Snooze/Complete notifications, tasks aur app commands ready hain.',
       hindi:
-        'नमस्ते! मैं नोवा हूँ। पार्ट 2 में ऐप खोलना, अलार्म, रिमाइंडर, टास्क और कन्फर्मेशन तैयार हैं।',
+        'नमस्ते! मैं नोवा हूँ। पार्ट 3 में नेटिव रिमाइंडर, नोटिफिकेशन, टास्क और ऐप कमांड तैयार हैं।',
       english:
-        'Hello! I am NOVA. Part 2 supports app launching, alarms, reminders, tasks, and confirmation prompts.',
+        'Hello! I am NOVA. Part 3 supports native AlarmManager reminders, notification actions, tasks, and app commands.',
     }),
   };
 }
@@ -118,11 +118,11 @@ export function handleWakeWordNotice(
     roadmapPart: 'Part 6–7',
     reply: pickReply(language, {
       hinglish:
-        'Wake-word ("Hey NOVA") aur background listening abhi enable nahi hua hai. Yeh native Android Foreground Service aur local wake-word engine ke saath baad wale parts mein aayega.',
+        'Wake-word ("Hey NOVA") aur background listening abhi enable nahi hua hai. Part 3 sirf AlarmManager reminders aur notifications cover karta hai.',
       hindi:
-        'वेक-वर्ड ("Hey NOVA") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। यह नेटिव एंड्रॉइड फोरग्राउंड सर्विस के साथ आगे के पार्ट्स में जुड़ेगा।',
+        'वेक-वर्ड ("Hey NOVA") और बैकग्राउंड लिसनिंग अभी चालू नहीं है। पार्ट 3 केवल अलार्म और रिमाइंडर नोटिफिकेशन के लिए है।',
       english:
-        'Background “Hey NOVA” wake-word listening is not implemented yet. It requires a native Android Foreground Service and local wake-word engine in later parts.',
+        'Background “Hey NOVA” wake-word listening is not implemented yet. Part 3 covers native AlarmManager reminders and notifications.',
     }),
   };
 }
@@ -241,7 +241,7 @@ export function handleSensitiveAction(
 
   // Clear all alarms/reminders
   if (
-    /(clear|delete|cancel|remove|hatao|डिलीट).*(all\s+|saare\s+|sabhi\s+|सभी\s+)?(alarms|reminders|अलार्म|रिमाइंडर)/i.test(
+    /(clear|delete|cancel|remove|hatao|डिलीट).*(all\s+|saare\s+|sabhi\s+|सभी\s+)(alarms|reminders|अलार्म|रिमाइंडर)/i.test(
       normalized,
     )
   ) {
@@ -262,9 +262,9 @@ export function handleSensitiveAction(
       confirmation: {
         actionType: 'clear_alarms',
         title: `Remove all ${context.alarms.length} alarms & reminders?`,
-        description: 'This clears all alarms and reminders saved inside NOVA.',
+        description: 'This cancels every scheduled AlarmManager reminder in NOVA.',
         confirmLabel: 'Remove all',
-        androidSnippet: 'alarmHelper.clearLocalReminders()',
+        androidSnippet: 'NovaReminders.cancelReminder(id)',
       },
       reply: pickReply(language, {
         hinglish: `Saare ${context.alarms.length} alarms aur reminders hatane ke liye confirm kijiye.`,
@@ -280,10 +280,107 @@ export function handleSensitiveAction(
 export function handleAlarmAndReminder(
   normalized: string,
   language: AssistantLanguage,
-  now: Date,
+  context: CommandContext,
 ): CommandResult | null {
+  const now = context.now ?? new Date();
+
+  // 1) List upcoming reminders
+  const isListReminders =
+    /(show|list|read|view|batao|dikhao|बताओ|दिखाओ).*(upcoming\s+|my\s+|mere\s+|aane\s+wale\s+)?(reminders|alarms|रिमाइंडर|अलार्म)/i.test(
+      normalized,
+    ) ||
+    /(reminders|alarms|रिमाइंडर|अलार्म).*(batao|dikhao|kya\s+hai|list|बताओ|दिखाओ)/i.test(
+      normalized,
+    ) ||
+    /^(reminders|my reminders|upcoming reminders|mere reminders|रिमाइंडर)$/.test(
+      normalized,
+    );
+
+  if (isListReminders) {
+    const pending = context.alarms
+      .filter((a) => !a.completed)
+      .sort((a, b) => a.triggerAt - b.triggerAt);
+
+    if (pending.length === 0) {
+      return {
+        kind: 'reminder_list',
+        success: true,
+        androidIntent: 'NovaReminders.getReminders()',
+        reply: pickReply(language, {
+          hinglish:
+            'Abhi koi upcoming reminder nahi hai. Boliye: "Remind me to study tomorrow at 6 PM".',
+          hindi:
+            'अभी कोई आने वाला रिमाइंडर नहीं है। बोलिए: "कल सुबह 7 बजे उठने की याद दिलाना"।',
+          english:
+            'You have no upcoming reminders. Say “Remind me to study tomorrow at 6 PM”.',
+        }),
+      };
+    }
+
+    const summary = pending
+      .slice(0, 4)
+      .map((r) => `${r.label} (${r.timeDisplay})`)
+      .join(', ');
+
+    return {
+      kind: 'reminder_list',
+      success: true,
+      androidIntent: 'NovaReminders.getReminders()',
+      reply: pickReply(language, {
+        hinglish: `Aapke ${pending.length} upcoming reminders hain: ${summary}.`,
+        hindi: `आपके ${pending.length} आने वाले रिमाइंडर हैं: ${summary}।`,
+        english: `You have ${pending.length} upcoming ${pending.length === 1 ? 'reminder' : 'reminders'}: ${summary}.`,
+      }),
+    };
+  }
+
+  // 2) Cancel specific reminder (e.g., "Cancel my study reminder", "Study reminder cancel karo")
+  const cancelMatch = normalized.match(
+    /(?:cancel|delete|remove)\s+(?:my\s+|the\s+)?(.+?)\s+(?:reminder|alarm)\b|(.+?)\s+(?:reminder|alarm)\s+(?:cancel|delete|remove|hatao|band)\s*(?:karo|kar do)?|(?:cancel|delete|remove)\s+(?:reminder|alarm)\s+(?:for\s+)?(.+)|(.+?)\s+(?:रिमाइंडर|अलार्म)\s+(?:कैंसल|रद्द|हटाओ|डिलीट)/i,
+  );
+  if (cancelMatch) {
+    const query = cleanLabelText(
+      cancelMatch[1] ?? cancelMatch[2] ?? cancelMatch[3] ?? cancelMatch[4] ?? '',
+    );
+    const pending = context.alarms.filter((a) => !a.completed);
+    const matched = query
+      ? pending.find((r) => r.label.toLowerCase().includes(query.toLowerCase()))
+      : undefined;
+
+    if (!matched) {
+      return {
+        kind: 'reminder_cancel',
+        success: false,
+        reply: pickReply(language, {
+          hinglish: query
+            ? `"${query}" naam ka koi upcoming reminder nahi mila. "Show my upcoming reminders" bolkar list dekhein.`
+            : 'Kaun sa reminder cancel karna hai? Jaise: "Cancel my study reminder".',
+          hindi: query
+            ? `"${query}" नाम का कोई रिमाइंडर नहीं मिला।`
+            : 'कौन सा रिमाइंडर हटाना है? जैसे: "Cancel my study reminder"।',
+          english: query
+            ? `I could not find an upcoming reminder matching “${query}”.`
+            : 'Which reminder should I cancel? For example: “Cancel my study reminder”.',
+        }),
+      };
+    }
+
+    return {
+      kind: 'reminder_cancel',
+      success: true,
+      cancelReminderId: matched.id,
+      androidIntent: `NovaReminders.cancelReminder({ id: "${matched.id}", alarmId: ${matched.alarmId ?? 0} })`,
+      reply: pickReply(language, {
+        hinglish: `"${matched.label}" (${matched.timeDisplay}) ka reminder cancel kar diya gaya hai.`,
+        hindi: `"${matched.label}" (${matched.timeDisplay}) का रिमाइंडर रद्द कर दिया गया है।`,
+        english: `Cancelled reminder “${matched.label}” scheduled for ${matched.timeDisplay}.`,
+      }),
+    };
+  }
+
+  // 3) Schedule alarm / reminder
   const isAlarm = /\b(alarm|jago|utha|अलार्म)\b/i.test(normalized);
-  const isReminder = /\b(reminder|remind|yaad dila|yaad dilana|yaad rakh|रिमाइंडर|याद दिला|याद रखना)\b/i.test(
+  const isReminder = /\b(reminder|remind|yaad dila|yaad dilana|yaad rakh|ki yaad|रिमाइंडर|याद दिला|याद रखना)\b/i.test(
     normalized,
   );
 
@@ -297,20 +394,50 @@ export function handleAlarmAndReminder(
       reply: pickReply(language, {
         hinglish: isAlarm
           ? 'Alarm ka time samajh nahi aaya. Aise boliye: "Kal subah 7 baje alarm lagao".'
-          : 'Reminder ka time bataiye. Aise boliye: "Shaam 5 baje video upload yaad dilana".',
+          : 'Reminder ka time bataiye. Aise boliye: "Remind me to study tomorrow at 6 PM".',
         hindi: isAlarm
           ? 'अलार्म का समय समझ नहीं आया। ऐसे बोलिए: "कल सुबह 7 बजे अलार्म लगाओ"। '
-          : 'रिमाइंडर का समय बताइए। ऐसे बोलिए: "शाम 5 बजे वीडियो अपलोड याद दिलाना"।',
+          : 'रिमाइंडर का समय बताइए। ऐसे बोलिए: "कल सुबह 7 बजे मुझे उठने की याद दिलाना"।',
         english: isAlarm
-          ? 'Please include a time, for example: “Set an alarm for 7 am tomorrow”.'
-          : 'Please include a time, for example: “Remind me at 5 pm to upload the video”.',
+          ? 'Please include a valid time, for example: “Set an alarm for 7 am tomorrow”.'
+          : 'Please include a valid time, for example: “Remind me to study tomorrow at 6 PM”.',
+      }),
+    };
+  }
+
+  if (parsed.error === 'past') {
+    return {
+      kind: isAlarm ? 'alarm' : 'reminder',
+      success: false,
+      reply: pickReply(language, {
+        hinglish:
+          'Yeh time nikal chuka hai. Kripya future date ya time bataiye.',
+        hindi:
+          'यह समय बीत चुका है। कृपया आने वाला समय बताइए।',
+        english:
+          'That time is in the past. Please choose a future date and time.',
+      }),
+    };
+  }
+
+  if (parsed.error === 'invalid') {
+    return {
+      kind: isAlarm ? 'alarm' : 'reminder',
+      success: false,
+      reply: pickReply(language, {
+        hinglish:
+          'Yeh time valid nahi hai. Sahi clock time boliye, jaise 7:30 AM ya shaam 6 baje.',
+        hindi:
+          'यह समय सही नहीं है। कृपया सही समय बोलिए, जैसे सुबह 7:30 बजे।',
+        english:
+          'That time is invalid. Please say a valid time such as 6 PM or 7:30 AM.',
       }),
     };
   }
 
   let label = parsed.remainingText
     .replace(
-      /\b(set|an|a|for|to|me|my|alarm|reminder|remind|lagao|laga do|set karo|karo|yaad|dilana|dila dena|dila|rakhna|batao|pe|par|ko|on|the|ka|ki|ke|please)\b/gi,
+      /\b(set|an|a|for|to|me|my|mujhe|alarm|reminder|remind|lagao|laga do|set karo|karo|yaad|dilana|dila dena|dila|rakhna|batao|pe|par|ko|ki|ka|ke|on|the|please)\b/gi,
       ' ',
     )
     .replace(/अलार्म|लगाओ|रिमाइंडर|याद|दिलाना|दिला|को|का|की|के|मुझे/g, ' ');
@@ -322,9 +449,7 @@ export function handleAlarmAndReminder(
     label = label.charAt(0).toUpperCase() + label.slice(1);
   }
 
-  const androidIntent = isAlarm
-    ? `AlarmHelper.setAlarm(context, ${parsed.hour24}, ${parsed.minute}, "${label}")`
-    : `AlarmHelper.scheduleReminder(context, ${parsed.triggerAt}L, "${label}")`;
+  const androidIntent = `NovaReminders.scheduleReminder({ title: "${label}", type: "${isAlarm ? 'alarm' : 'reminder'}", triggerAt: ${parsed.triggerAt} })`;
 
   return {
     kind: isAlarm ? 'alarm' : 'reminder',
@@ -335,17 +460,19 @@ export function handleAlarmAndReminder(
       label,
       timeDisplay: parsed.timeDisplay,
       triggerAt: parsed.triggerAt,
+      completed: false,
+      snoozedCount: 0,
     },
     reply: isAlarm
       ? pickReply(language, {
-          hinglish: `${parsed.timeDisplay} ka alarm (${label}) save ho gaya. Android app mein yeh AlarmClock Intent se system Clock mein set hoga.`,
-          hindi: `${parsed.timeDisplay} का अलार्म (${label}) सेव हो गया। एंड्रॉइड ऐप में यह सिस्टम क्लॉक में सेट होगा।`,
-          english: `Alarm “${label}” saved for ${parsed.timeDisplay}. On Android, this dispatches the permitted AlarmClock intent.`,
+          hinglish: `Confirm: "${label}" alarm ${parsed.timeDisplay} ke liye schedule ho raha hai.`,
+          hindi: `पुष्टि: "${label}" अलार्म ${parsed.timeDisplay} के लिए सेट हो रहा है।`,
+          english: `Scheduled alarm “${label}” for ${parsed.timeDisplay}.`,
         })
       : pickReply(language, {
-          hinglish: `${parsed.timeDisplay} par "${label}" ka reminder set kar diya gaya hai.`,
-          hindi: `${parsed.timeDisplay} पर "${label}" का रिमाइंडर सेट कर दिया गया है।`,
-          english: `Reminder “${label}” saved for ${parsed.timeDisplay}.`,
+          hinglish: `Confirm: "${label}" reminder ${parsed.timeDisplay} ke liye set ho gaya hai.`,
+          hindi: `पुष्टि: "${label}" रिमाइंडर ${parsed.timeDisplay} के लिए सेट हो गया है।`,
+          english: `Confirmed reminder “${label}” for ${parsed.timeDisplay}.`,
         }),
   };
 }
@@ -506,7 +633,6 @@ export function handleAppLaunch(
       normalized,
     );
 
-  // Allow direct single-app name like "youtube" or with open verb
   if (!matchedApp) return null;
   if (!hasOpenVerb && normalized !== matchedApp.id && !matchedApp.aliases.includes(normalized)) {
     return null;
@@ -535,7 +661,7 @@ export function handleAppLaunch(
     reply: pickReply(language, {
       hinglish: `${matchedApp.name} launch command tayar hai. Native Android app mein yeh PackageManager / permitted Intent se seedha open hoga.`,
       hindi: `${matchedApp.name} खोलने का कमांड तैयार है। नेटिव एंड्रॉइड ऐप में यह सीधे खुल जाएगा।`,
-      english: `${matchedApp.name} launch intent is mapped. Browsers cannot open system apps directly, so this runs natively in Android Kotlin.`,
+      english: `${matchedApp.name} launch intent is mapped. Browsers cannot open system apps directly, so this runs natively in Android.`,
     }),
   };
 }
