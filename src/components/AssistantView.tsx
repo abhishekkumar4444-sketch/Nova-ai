@@ -1,16 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import {
   ArrowRight,
+  Check,
+  Copy,
   ExternalLink,
+  Loader2,
   Mic,
   MicOff,
+  RotateCcw,
   Send,
+  Share2,
   ShieldAlert,
   ShieldCheck,
+  Square,
   Volume2,
 } from 'lucide-react';
 import { QUICK_COMMANDS } from '../lib/commandProcessor';
 import type {
+  AiBackendStatus,
   AssistantLanguage,
   AssistantServiceStatus,
   AssistantStatus,
@@ -21,6 +28,7 @@ import type {
   PendingConfirmation,
   ReminderPermissionStatus,
 } from '../types/nova';
+import { AiStatusCard } from './AiStatusCard';
 import { AssistantServiceCard } from './AssistantServiceCard';
 import { TasksAlarmsPanel } from './TasksAlarmsPanel';
 import { VoiceWaveform } from './VoiceWaveform';
@@ -43,11 +51,18 @@ interface AssistantViewProps {
   serviceStatus: AssistantServiceStatus;
   serviceBusy: boolean;
   serviceFeedback: string | null;
+  aiStatus: AiBackendStatus;
+  aiStatusChecking: boolean;
+  aiLoading: boolean;
+  aiError: { message: string; retryable: boolean; query: string } | null;
   pendingConfirmation: PendingConfirmation | null;
   sampleWaveform: () => { bars: number[]; level: number };
   onMicToggle: () => void;
   onSubmitText: (text: string) => void;
   onReplayReply: (entry: CommandHistoryItem) => void;
+  onStopSpeaking: () => void;
+  onRetryAi: (query: string) => void;
+  onRefreshAiStatus: () => void;
   onRequestPermission: () => void;
   onLanguageChange: (lang: AssistantLanguage) => void;
   onConfirmAction: () => void;
@@ -113,11 +128,18 @@ export function AssistantView({
   serviceStatus,
   serviceBusy,
   serviceFeedback,
+  aiStatus,
+  aiStatusChecking,
+  aiLoading,
+  aiError,
   pendingConfirmation,
   sampleWaveform,
   onMicToggle,
   onSubmitText,
   onReplayReply,
+  onStopSpeaking,
+  onRetryAi,
+  onRefreshAiStatus,
   onRequestPermission,
   onLanguageChange,
   onConfirmAction,
@@ -142,9 +164,44 @@ export function AssistantView({
   onOpenAndroid,
 }: AssistantViewProps) {
   const [typedCommand, setTypedCommand] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   const isListening = status === 'listening';
   const isResponding = status === 'responding';
+
+  const handleCopyReply = async (entry: CommandHistoryItem) => {
+    try {
+      await navigator.clipboard.writeText(entry.reply);
+      setCopiedId(entry.id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === entry.id ? null : prev));
+      }, 2000);
+    } catch {
+      setShareNote('Copy unavailable on this browser.');
+      window.setTimeout(() => setShareNote(null), 2500);
+    }
+  };
+
+  const handleShareReply = async (entry: CommandHistoryItem) => {
+    const shareText = `You: ${entry.transcript}\nNOVA: ${entry.reply}`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'NOVA AI reply', text: shareText });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setShareNote('Copied reply to clipboard for sharing.');
+      window.setTimeout(() => setShareNote(null), 2500);
+    } catch {
+      setShareNote('Share unavailable on this device.');
+      window.setTimeout(() => setShareNote(null), 2500);
+    }
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -162,7 +219,7 @@ export function AssistantView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Part 7 · Background wake-word integration & Android compatibility
+                Part 8 · Secure Gemini AI Integration
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance">
                 Speak to NOVA
@@ -256,13 +313,25 @@ export function AssistantView({
                   : 'Idle · Push to talk · Hindi, Hinglish, or English commands.'}
             </p>
 
-            <button
-              type="button"
-              onClick={onEmergencyStop}
-              className="mt-3 min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-            >
-              Emergency Stop Listening
-            </button>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {isResponding && (
+                <button
+                  type="button"
+                  onClick={onStopSpeaking}
+                  className="min-h-[40px] px-4 rounded-lg border border-sky-400 dark:border-sky-600 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  <span>Stop speaking</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onEmergencyStop}
+                className="min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              >
+                Emergency Stop Listening
+              </button>
+            </div>
           </div>
 
           {/* Sensitive Action Confirmation Card */}
@@ -313,6 +382,39 @@ export function AssistantView({
             </div>
           )}
 
+          {/* AI Loading State */}
+          {aiLoading && (
+            <div
+              aria-live="polite"
+              className="mt-5 px-4 py-3 rounded-xl bg-sky-50 dark:bg-sky-950/35 border border-sky-200 dark:border-sky-800/70 text-sm text-sky-700 dark:text-sky-300 flex items-center gap-2.5"
+            >
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>Asking Gemini AI securely via backend...</span>
+            </div>
+          )}
+
+          {/* AI Error + Retry Banner */}
+          {aiError && !aiLoading && (
+            <div
+              role="alert"
+              className="mt-5 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="text-sm text-amber-900 dark:text-amber-200 leading-relaxed min-w-0 flex-1">
+                {aiError.message}
+              </p>
+              {aiError.retryable && (
+                <button
+                  type="button"
+                  onClick={() => onRetryAi(aiError.query)}
+                  className="min-h-[36px] px-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Transcript & Reply Display */}
           <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
             <div>
@@ -324,7 +426,7 @@ export function AssistantView({
                   ? interimTranscript
                   : latestEntry
                     ? latestEntry.transcript
-                    : 'Try “Calculator kholo”, “Kal subah 7 baje alarm lagao”, or “Add task buy milk”.'}
+                    : 'Try “Calculator kholo”, “Kal subah 7 baje alarm lagao”, or ask any question in Hindi, Hinglish, or English.'}
               </p>
             </div>
 
@@ -334,12 +436,15 @@ export function AssistantView({
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       NOVA reply
+                      {latestEntry.kind === 'ai_chat' && latestEntry.aiModel
+                        ? ` · Gemini (${latestEntry.aiModel})`
+                        : ''}
                       {latestEntry.success === false ? ' · Needs retry' : ''}
                       {latestEntry.roadmapPart
                         ? ` · ${latestEntry.roadmapPart}`
                         : ''}
                     </p>
-                    <p className="mt-1 text-base text-slate-800 dark:text-slate-200 leading-relaxed">
+                    <p className="mt-1 text-base text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
                       {latestEntry.reply}
                     </p>
                     {latestEntry.androidIntent && (
@@ -348,17 +453,54 @@ export function AssistantView({
                       </p>
                     )}
                   </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {ttsSupported && (
                     <button
                       type="button"
                       onClick={() => onReplayReply(latestEntry)}
                       aria-label="Replay spoken reply"
-                      className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                     >
-                      <Volume2 className="w-5 h-5" />
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Replay</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyReply(latestEntry)}
+                    aria-label="Copy reply"
+                    className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                  >
+                    {copiedId === latestEntry.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareReply(latestEntry)}
+                    aria-label="Share reply"
+                    className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share</span>
+                  </button>
                 </div>
+
+                {shareNote && (
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    {shareNote}
+                  </p>
+                )}
 
                 {latestEntry.actionUrl && latestEntry.actionLabel && (
                   <div className="mt-4">
@@ -416,8 +558,15 @@ export function AssistantView({
         </div>
       </section>
 
-      {/* Right Column: Foreground Service + Live Tasks/Alarms + Permission + Recent */}
+      {/* Right Column: AI Status + Foreground Service + Live Tasks/Alarms + Permission + Recent */}
       <div className="lg:col-span-5 flex flex-col gap-6">
+        <AiStatusCard
+          status={aiStatus}
+          checking={aiStatusChecking}
+          onRefresh={onRefreshAiStatus}
+          compact
+        />
+
         <AssistantServiceCard
           status={serviceStatus}
           isListeningNow={isListening}

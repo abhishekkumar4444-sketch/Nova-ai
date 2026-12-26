@@ -88,12 +88,14 @@
     --color-emerald-500: oklch(69.6% .17 162.48);
     --color-emerald-600: oklch(59.6% .145 163.225);
     --color-sky-50: oklch(97.7% .013 236.62);
+    --color-sky-100: oklch(95.1% .026 236.824);
     --color-sky-200: oklch(90.1% .058 230.902);
     --color-sky-300: oklch(82.8% .111 230.318);
     --color-sky-400: oklch(74.6% .16 232.661);
     --color-sky-500: oklch(68.5% .169 237.323);
     --color-sky-600: oklch(58.8% .158 241.966);
     --color-sky-700: oklch(50% .134 242.749);
+    --color-sky-800: oklch(44.3% .11 240.79);
     --color-sky-900: oklch(39.1% .09 240.876);
     --color-sky-950: oklch(29.3% .066 243.157);
     --color-blue-500: oklch(62.3% .214 259.815);
@@ -137,6 +139,7 @@
     --radius-lg: .5rem;
     --radius-xl: .75rem;
     --radius-2xl: 1rem;
+    --animate-spin: spin 1s linear infinite;
     --blur-md: 12px;
     --default-transition-duration: .15s;
     --default-transition-timing-function: cubic-bezier(.4, 0, .2, 1);
@@ -732,10 +735,6 @@
     min-width: 40px;
   }
 
-  .min-w-\[44px\] {
-    min-width: 44px;
-  }
-
   .flex-1 {
     flex: 1;
   }
@@ -757,6 +756,10 @@
   .-translate-y-1\/2 {
     --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .animate-spin {
+    animation: var(--animate-spin);
   }
 
   .cursor-default {
@@ -1006,6 +1009,10 @@
 
   .border-sky-200 {
     border-color: var(--color-sky-200);
+  }
+
+  .border-sky-400 {
+    border-color: var(--color-sky-400);
   }
 
   .border-sky-400\/50 {
@@ -1422,6 +1429,10 @@
     white-space: nowrap;
   }
 
+  .whitespace-pre-wrap {
+    white-space: pre-wrap;
+  }
+
   .text-amber-600 {
     color: var(--color-amber-600);
   }
@@ -1669,6 +1680,10 @@
 
     .hover\:bg-red-500:hover {
       background-color: var(--color-red-500);
+    }
+
+    .hover\:bg-sky-100:hover {
+      background-color: var(--color-sky-100);
     }
 
     .hover\:bg-sky-500:hover {
@@ -1939,6 +1954,20 @@
     }
   }
 
+  .dark\:border-sky-600:where(.dark, .dark *) {
+    border-color: var(--color-sky-600);
+  }
+
+  .dark\:border-sky-800\/70:where(.dark, .dark *) {
+    border-color: #005986b3;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .dark\:border-sky-800\/70:where(.dark, .dark *) {
+      border-color: color-mix(in oklab, var(--color-sky-800) 70%, transparent);
+    }
+  }
+
   .dark\:border-sky-900\/60:where(.dark, .dark *) {
     border-color: #024a7099;
   }
@@ -2027,6 +2056,16 @@
     background-color: var(--color-sky-600);
   }
 
+  .dark\:bg-sky-950\/35:where(.dark, .dark *) {
+    background-color: #052f4a59;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .dark\:bg-sky-950\/35:where(.dark, .dark *) {
+      background-color: color-mix(in oklab, var(--color-sky-950) 35%, transparent);
+    }
+  }
+
   .dark\:bg-sky-950\/40:where(.dark, .dark *) {
     background-color: #052f4a66;
   }
@@ -2034,6 +2073,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .dark\:bg-sky-950\/40:where(.dark, .dark *) {
       background-color: color-mix(in oklab, var(--color-sky-950) 40%, transparent);
+    }
+  }
+
+  .dark\:bg-sky-950\/50:where(.dark, .dark *) {
+    background-color: #052f4a80;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .dark\:bg-sky-950\/50:where(.dark, .dark *) {
+      background-color: color-mix(in oklab, var(--color-sky-950) 50%, transparent);
     }
   }
 
@@ -2220,6 +2269,16 @@
 
     .dark\:hover\:bg-sky-500:where(.dark, .dark *):hover {
       background-color: var(--color-sky-500);
+    }
+
+    .dark\:hover\:bg-sky-900\/60:where(.dark, .dark *):hover {
+      background-color: #024a7099;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:hover\:bg-sky-900\/60:where(.dark, .dark *):hover {
+        background-color: color-mix(in oklab, var(--color-sky-900) 60%, transparent);
+      }
     }
 
     .dark\:hover\:bg-slate-800:where(.dark, .dark *):hover {
@@ -2567,4 +2626,10 @@
   syntax: "*";
   inherits: false;
   initial-value: 1;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

@@ -11347,6 +11347,36 @@ var Clock = createLucideIcon("clock", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var CloudOff = createLucideIcon("cloud-off", [
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}],
+	["path", {
+		d: "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193",
+		key: "yfwify"
+	}],
+	["path", {
+		d: "M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
+		key: "jlfiyv"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Cloud = createLucideIcon("cloud", [["path", {
+	d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z",
+	key: "p7xjir"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var CodeXml = createLucideIcon("code-xml", [
 	["path", {
 		d: "m18 16 4-4-4-4",
@@ -11463,6 +11493,16 @@ var History = createLucideIcon("history", [
 		key: "1fdv2h"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var LoaderCircle = createLucideIcon("loader-circle", [["path", {
+	d: "M21 12a9 9 0 1 1-6.219-8.56",
+	key: "13zald"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -11591,6 +11631,30 @@ var Plus = createLucideIcon("plus", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var RefreshCw = createLucideIcon("refresh-cw", [
+	["path", {
+		d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+		key: "v9h5vc"
+	}],
+	["path", {
+		d: "M21 3v5h-5",
+		key: "1q7to0"
+	}],
+	["path", {
+		d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+		key: "3uifl3"
+	}],
+	["path", {
+		d: "M8 16H3v5",
+		key: "1cv678"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var RotateCcw = createLucideIcon("rotate-ccw", [["path", {
 	d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
 	key: "1357e3"
@@ -11641,6 +11705,46 @@ var Settings = createLucideIcon("settings", [["path", {
 	r: "3",
 	key: "1v7zrd"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Share2 = createLucideIcon("share-2", [
+	["circle", {
+		cx: "18",
+		cy: "5",
+		r: "3",
+		key: "gq8acd"
+	}],
+	["circle", {
+		cx: "6",
+		cy: "12",
+		r: "3",
+		key: "w7nqdw"
+	}],
+	["circle", {
+		cx: "18",
+		cy: "19",
+		r: "3",
+		key: "1xt0gg"
+	}],
+	["line", {
+		x1: "8.59",
+		x2: "15.42",
+		y1: "13.51",
+		y2: "17.49",
+		key: "47mynk"
+	}],
+	["line", {
+		x1: "15.41",
+		x2: "8.59",
+		y1: "6.51",
+		y2: "10.49",
+		key: "1n3mei"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -13186,8 +13290,8 @@ var ROADMAP_UPGRADES = [
 	{
 		part: "Part 8",
 		title: "Secure Gemini AI Integration",
-		layer: "Android + Cloud",
-		description: "Optionally forward complex text commands through a secure server proxy holding the API key for smarter natural replies."
+		layer: "Completed",
+		description: "Server-side Express proxy (server.ts) calling gemini-helium via @google/genai Interactions API with store: false, validation, rate limiting, CORS allowlist, multilingual context, Stop Speaking, Copy/Share, and offline/error retry. Requires GEMINI_API_KEY on the server; separate backend URL via VITE_NOVA_API_BASE_URL for APKs."
 	}
 ];
 function buildMarkdownExport() {
@@ -14118,6 +14222,9 @@ function processNovaCommand(rawInput, language, context = {
 		})
 	};
 }
+function shouldRouteToGemini(rawInput, localResult) {
+	return Boolean(rawInput.trim()) && localResult.kind === "help" && !localResult.success;
+}
 var QUICK_COMMANDS = [
 	{
 		label: "Study tomorrow 6 PM",
@@ -14132,10 +14239,6 @@ var QUICK_COMMANDS = [
 		command: "Show my upcoming reminders"
 	},
 	{
-		label: "Cancel study reminder",
-		command: "Cancel my study reminder"
-	},
-	{
 		label: "Add task buy milk",
 		command: "Add task buy milk"
 	},
@@ -14146,6 +14249,14 @@ var QUICK_COMMANDS = [
 	{
 		label: "Call Mummy",
 		command: "Mummy ko call lagao"
+	},
+	{
+		label: "Ask AI (Hinglish)",
+		command: "Photosynthesis simple Hinglish mein samjhao"
+	},
+	{
+		label: "Ask AI (Hindi)",
+		command: "भारत की राजधानी और दो खास बातें बताओ"
 	}
 ];
 // node_modules/react/cjs/react-jsx-runtime.production.js
@@ -14488,6 +14599,82 @@ function AndroidCodeView() {
 						})]
 					}, item.part))
 				})]
+			})
+		]
+	});
+}
+// src/components/AiStatusCard.tsx
+var STATE_LABEL = {
+	checking: "Checking connection",
+	connected: "Connected",
+	"not-configured": "Server key needed",
+	offline: "Offline",
+	unreachable: "Backend unreachable"
+};
+var STATE_COLOR = {
+	checking: "text-slate-600 dark:text-slate-300",
+	connected: "text-emerald-600 dark:text-emerald-400",
+	"not-configured": "text-amber-600 dark:text-amber-400",
+	offline: "text-red-600 dark:text-red-400",
+	unreachable: "text-red-600 dark:text-red-400"
+};
+function AiStatusCard({ status, checking, onRefresh, compact = false }) {
+	const isHealthy = status.state === "connected";
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+		className: `bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl ${compact ? "p-5" : "p-6"}`,
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-start justify-between gap-3",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-start gap-3 min-w-0",
+					children: [checking ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-5 h-5 text-sky-600 dark:text-sky-400 animate-spin shrink-0 mt-0.5" }) : isHealthy ? /* @__PURE__ */ import_jsx_runtime.jsx(Cloud, { className: "w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(CloudOff, { className: "w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							className: "text-base font-semibold text-slate-900 dark:text-slate-50",
+							children: "Gemini AI backend"
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+							className: `mt-0.5 text-xs font-medium ${STATE_COLOR[status.state]}`,
+							children: [
+								STATE_LABEL[status.state],
+								" · ",
+								status.model
+							]
+						})]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: onRefresh,
+					disabled: checking,
+					"aria-label": "Refresh AI backend status",
+					className: "min-w-[38px] min-h-[38px] rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `w-4 h-4 ${checking ? "animate-spin" : ""}` })
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed",
+				children: status.message ?? "General questions in Hindi, Hinglish, and English route through the secure server-side backend."
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "font-mono truncate",
+					children: ["Route: ", status.target]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "inline-flex items-center gap-1 shrink-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Server-only key" })]
+				})]
+			}),
+			!compact && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+				className: "mt-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed",
+				children: [
+					"Supported device commands (apps, alarms, reminders, tasks, time/date, and confirmations) always run locally first and continue working offline. AI responses never execute code or trigger device actions automatically. See",
+					" ",
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "font-mono",
+						children: "BACKEND_SETUP.md"
+					}),
+					" for separate APK backend hosting instructions."
+				]
 			})
 		]
 	});
@@ -15028,10 +15215,44 @@ var LANGUAGE_OPTIONS = [
 		label: "English"
 	}
 ];
-function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onManualMicFallback, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
+function AssistantView({ status, permission, language, theme, speechSupported, ttsSupported, interimTranscript, errorMessage, latestEntry, recentHistory, tasks, alarms, notificationStatus, notificationFeedback, serviceStatus, serviceBusy, serviceFeedback, aiStatus, aiStatusChecking, aiLoading, aiError, pendingConfirmation, sampleWaveform, onMicToggle, onSubmitText, onReplayReply, onStopSpeaking, onRetryAi, onRefreshAiStatus, onRequestPermission, onLanguageChange, onConfirmAction, onCancelConfirmation, onAddTask, onToggleTask, onDeleteTask, onUpdateAlarm, onToggleAlarmComplete, onSnoozeAlarm, onDeleteAlarm, onRequestNotificationPermission, onOpenExactAlarmSettings, onSendTestNotification, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onManualMicFallback, onOpenAppSettings, onOpenHistory, onOpenAndroid }) {
 	const [typedCommand, setTypedCommand] = import_react.useState("");
+	const [copiedId, setCopiedId] = import_react.useState(null);
+	const [shareNote, setShareNote] = import_react.useState(null);
 	const isListening = status === "listening";
 	const isResponding = status === "responding";
+	const handleCopyReply = async (entry) => {
+		try {
+			await navigator.clipboard.writeText(entry.reply);
+			setCopiedId(entry.id);
+			window.setTimeout(() => {
+				setCopiedId((prev) => prev === entry.id ? null : prev);
+			}, 2e3);
+		} catch {
+			setShareNote("Copy unavailable on this browser.");
+			window.setTimeout(() => setShareNote(null), 2500);
+		}
+	};
+	const handleShareReply = async (entry) => {
+		const shareText = `You: ${entry.transcript}\nNOVA: ${entry.reply}`;
+		if (typeof navigator.share === "function") try {
+			await navigator.share({
+				title: "NOVA AI reply",
+				text: shareText
+			});
+			return;
+		} catch (err) {
+			if (err instanceof DOMException && err.name === "AbortError") return;
+		}
+		try {
+			await navigator.clipboard.writeText(shareText);
+			setShareNote("Copied reply to clipboard for sharing.");
+			window.setTimeout(() => setShareNote(null), 2500);
+		} catch {
+			setShareNote("Share unavailable on this device.");
+			window.setTimeout(() => setShareNote(null), 2500);
+		}
+	};
 	const handleSubmit = (event) => {
 		event.preventDefault();
 		const trimmed = typedCommand.trim();
@@ -15048,7 +15269,7 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "flex flex-wrap items-center justify-between gap-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-						children: "Part 7 · Background wake-word integration & Android compatibility"
+						children: "Part 8 · Secure Gemini AI Integration"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 text-balance",
 						children: "Speak to NOVA"
@@ -15098,11 +15319,19 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 							className: "mt-4 text-xs text-slate-500 dark:text-slate-400 text-center",
 							children: isListening ? "Listening now. Tap Stop or use Emergency Stop below." : serviceStatus.active ? "Service Active (standby) · Push to talk when ready." : "Idle · Push to talk · Hindi, Hinglish, or English commands."
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onEmergencyStop,
-							className: "mt-3 min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500",
-							children: "Emergency Stop Listening"
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-3 flex flex-wrap items-center justify-center gap-2",
+							children: [isResponding && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: onStopSpeaking,
+								className: "min-h-[40px] px-4 rounded-lg border border-sky-400 dark:border-sky-600 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "w-3.5 h-3.5 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stop speaking" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: onEmergencyStop,
+								className: "min-h-[40px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500",
+								children: "Emergency Stop Listening"
+							})]
 						})
 					]
 				}),
@@ -15145,6 +15374,24 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 					className: "mt-5 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm text-red-700 dark:text-red-300",
 					children: errorMessage
 				}),
+				aiLoading && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					"aria-live": "polite",
+					className: "mt-5 px-4 py-3 rounded-xl bg-sky-50 dark:bg-sky-950/35 border border-sky-200 dark:border-sky-800/70 text-sm text-sky-700 dark:text-sky-300 flex items-center gap-2.5",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Asking Gemini AI securely via backend..." })]
+				}),
+				aiError && !aiLoading && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					role: "alert",
+					className: "mt-5 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "text-sm text-amber-900 dark:text-amber-200 leading-relaxed min-w-0 flex-1",
+						children: aiError.message
+					}), aiError.retryable && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => onRetryAi(aiError.query),
+						className: "min-h-[36px] px-3.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
+					})]
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
@@ -15152,48 +15399,76 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 						children: "You said"
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 						className: "mt-1 text-base text-slate-900 dark:text-slate-100 min-h-[1.5rem]",
-						children: interimTranscript ? interimTranscript : latestEntry ? latestEntry.transcript : "Try “Calculator kholo”, “Kal subah 7 baje alarm lagao”, or “Add task buy milk”."
+						children: interimTranscript ? interimTranscript : latestEntry ? latestEntry.transcript : "Try “Calculator kholo”, “Kal subah 7 baje alarm lagao”, or ask any question in Hindi, Hinglish, or English."
 					})] }), latestEntry && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "pt-4 border-t border-slate-100 dark:border-slate-800/70",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-start justify-between gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "min-w-0",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "flex items-start justify-between gap-3",
+								children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "min-w-0",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+											className: "text-xs font-medium text-slate-500 dark:text-slate-400",
+											children: [
+												"NOVA reply",
+												latestEntry.kind === "ai_chat" && latestEntry.aiModel ? ` · Gemini (${latestEntry.aiModel})` : "",
+												latestEntry.success === false ? " · Needs retry" : "",
+												latestEntry.roadmapPart ? ` · ${latestEntry.roadmapPart}` : ""
+											]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "mt-1 text-base text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap",
+											children: latestEntry.reply
+										}),
+										latestEntry.androidIntent && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+											className: "mt-2 text-xs font-mono text-slate-500 dark:text-slate-400 break-all",
+											children: ["Kotlin: ", latestEntry.androidIntent]
+										})
+									]
+								})
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "mt-3 flex flex-wrap items-center gap-1.5",
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-										className: "text-xs font-medium text-slate-500 dark:text-slate-400",
-										children: [
-											"NOVA reply",
-											latestEntry.success === false ? " · Needs retry" : "",
-											latestEntry.roadmapPart ? ` · ${latestEntry.roadmapPart}` : ""
-										]
+									ttsSupported && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => onReplayReply(latestEntry),
+										"aria-label": "Replay spoken reply",
+										className: "min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Replay" })]
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "mt-1 text-base text-slate-800 dark:text-slate-200 leading-relaxed",
-										children: latestEntry.reply
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => void handleCopyReply(latestEntry),
+										"aria-label": "Copy reply",
+										className: "min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+										children: copiedId === latestEntry.id ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Copied" })] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Copy, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Copy" })] })
 									}),
-									latestEntry.androidIntent && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-										className: "mt-2 text-xs font-mono text-slate-500 dark:text-slate-400 break-all",
-										children: ["Kotlin: ", latestEntry.androidIntent]
+									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => void handleShareReply(latestEntry),
+										"aria-label": "Share reply",
+										className: "min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Share2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Share" })]
 									})
 								]
-							}), ttsSupported && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								onClick: () => onReplayReply(latestEntry),
-								"aria-label": "Replay spoken reply",
-								className: "min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-5 h-5" })
-							})]
-						}), latestEntry.actionUrl && latestEntry.actionLabel && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "mt-4",
-							children: /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-								href: latestEntry.actionUrl,
-								target: "_blank",
-								rel: "noopener noreferrer",
-								className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-sm font-medium hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: latestEntry.actionLabel }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "w-4 h-4" })]
+							}),
+							shareNote && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-2 text-xs text-slate-500 dark:text-slate-400",
+								children: shareNote
+							}),
+							latestEntry.actionUrl && latestEntry.actionLabel && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-4",
+								children: /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
+									href: latestEntry.actionUrl,
+									target: "_blank",
+									rel: "noopener noreferrer",
+									className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-sm font-medium hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: latestEntry.actionLabel }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "w-4 h-4" })]
+								})
 							})
-						})]
+						]
 					})]
 				})
 			] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15237,6 +15512,12 @@ function AssistantView({ status, permission, language, theme, speechSupported, t
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "lg:col-span-5 flex flex-col gap-6",
 			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx(AiStatusCard, {
+					status: aiStatus,
+					checking: aiStatusChecking,
+					onRefresh: onRefreshAiStatus,
+					compact: true
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
 					status: serviceStatus,
 					isListeningNow: isListening,
@@ -15359,6 +15640,10 @@ var FILTERS = [
 		label: "All"
 	},
 	{
+		id: "ai",
+		label: "Gemini AI"
+	},
+	{
 		id: "apps",
 		label: "Apps & links"
 	},
@@ -15386,15 +15671,27 @@ var KIND_LABELS = {
 	sensitive_confirm: "Confirmation",
 	greeting: "Greeting",
 	upcoming: "Native roadmap",
+	ai_chat: "Gemini AI",
 	help: "Help"
 };
 function HistoryView({ history, ttsSupported, onReplayReply, onRerunCommand, onDeleteItem, onClearAll, onGoToAssistant }) {
 	const [query, setQuery] = import_react.useState("");
 	const [filter, setFilter] = import_react.useState("all");
 	const [confirmClear, setConfirmClear] = import_react.useState(false);
+	const [copiedId, setCopiedId] = import_react.useState(null);
+	const handleCopy = async (item) => {
+		try {
+			await navigator.clipboard.writeText(item.reply);
+			setCopiedId(item.id);
+			window.setTimeout(() => {
+				setCopiedId((prev) => prev === item.id ? null : prev);
+			}, 1800);
+		} catch {}
+	};
 	const filtered = import_react.useMemo(() => {
 		const q = query.trim().toLowerCase();
 		return history.filter((item) => {
+			if (filter === "ai" && item.kind !== "ai_chat") return false;
 			if (filter === "apps" && item.kind !== "open_url" && item.kind !== "open_app") return false;
 			if (filter === "alarms_tasks" && ![
 				"alarm",
@@ -15561,6 +15858,13 @@ function HistoryView({ history, ttsSupported, onReplayReply, onRerunCommand, onD
 								"aria-label": `Replay reply for ${item.transcript}`,
 								className: "min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors",
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "w-4 h-4" })
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => void handleCopy(item),
+								"aria-label": `Copy reply for ${item.transcript}`,
+								className: "min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors",
+								children: copiedId === item.id ? /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-4 h-4 text-emerald-600 dark:text-emerald-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Copy, { className: "w-4 h-4" })
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
@@ -15785,7 +16089,7 @@ var LANGUAGES = [
 		note: "Standard English recognition"
 	}
 ];
-function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, isListeningNow, serviceBusy, serviceFeedback, wakeWordStatus, wakeWordBusy, wakeWordFeedback, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onOpenAppSettings, onToggleWakeWord, onWakeWordSensitivityChange, onTestWakeWordChime, onManualMicFallback }) {
+function SettingsView({ settings, permission, voices, ttsSupported, serviceStatus, isListeningNow, serviceBusy, serviceFeedback, wakeWordStatus, wakeWordBusy, wakeWordFeedback, aiStatus, aiStatusChecking, onRefreshAiStatus, onUpdateSettings, onTestVoice, onRequestPermission, onStartService, onStopService, onEmergencyStop, onToggleBackgroundWakeWord, onOpenAppSettings, onToggleWakeWord, onWakeWordSensitivityChange, onTestWakeWordChime, onManualMicFallback }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -15945,6 +16249,11 @@ function SettingsView({ settings, permission, voices, ttsSupported, serviceStatu
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "lg:col-span-5 space-y-6",
 			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx(AiStatusCard, {
+					status: aiStatus,
+					checking: aiStatusChecking,
+					onRefresh: onRefreshAiStatus
+				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx(AssistantServiceCard, {
 					status: serviceStatus,
 					isListeningNow,
@@ -16027,9 +16336,13 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 	const levelRef = import_react.useRef(0);
 	const finalReceivedRef = import_react.useRef(false);
 	const emergencyStoppedRef = import_react.useRef(false);
+	const statusRef = import_react.useRef("idle");
 	const sessionIdRef = import_react.useRef(0);
 	const onFinalRef = import_react.useRef(onFinalTranscript);
 	const settingsRef = import_react.useRef(settings);
+	import_react.useEffect(() => {
+		statusRef.current = status;
+	}, [status]);
 	import_react.useEffect(() => {
 		onFinalRef.current = onFinalTranscript;
 	}, [onFinalTranscript]);
@@ -16173,8 +16486,13 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		setErrorMessage(null);
 		stopAll();
 	}, [stopAll]);
+	const stopSpeaking = import_react.useCallback(() => {
+		if (ttsSupported) window.speechSynthesis.cancel();
+		setStatus((prev) => prev === "responding" ? "idle" : prev);
+	}, [ttsSupported]);
 	const speak = import_react.useCallback((text, overrideLang) => {
 		const current = settingsRef.current;
+		if (statusRef.current === "listening" || recognitionRef.current) return;
 		if (!ttsSupported || !current.ttsEnabled) {
 			setStatus("idle");
 			return;
@@ -16309,10 +16627,142 @@ function useSpeechAssistant({ settings, onFinalTranscript }) {
 		requestPermission,
 		startListening,
 		stopListening,
+		stopSpeaking,
 		stopAll,
 		emergencyStop,
 		speak,
 		sampleWaveform
+	};
+}
+// src/lib/novaAiClient.ts
+var NovaAiClientError = class extends Error {
+	constructor(message, code, retryable, status) {
+		super(message);
+		this.name = "NovaAiClientError";
+		this.code = code;
+		this.retryable = retryable;
+		this.status = status;
+	}
+};
+function getNovaApiBaseUrl() {
+	return "".replace(/\/+$/, "");
+}
+function getNovaApiTargetLabel() {
+	const base = getNovaApiBaseUrl();
+	if (!base) return "Same-origin /api";
+	try {
+		return new URL(base).host;
+	} catch {
+		return base;
+	}
+}
+function resolveApiUrl(path) {
+	return `${getNovaApiBaseUrl()}${path}`;
+}
+/**
+* Builds up to the last 8 sanitized conversational turns from local history
+* so Gemini can answer follow-up questions without sending unrelated device logs.
+*/
+function buildRecentAiContext(history, maxTurns = 8) {
+	const aiItems = history.filter((item) => item.kind === "ai_chat" && !item.aiError && item.success !== false).slice(0, Math.floor(maxTurns / 2)).reverse();
+	const turns = [];
+	for (const item of aiItems) {
+		const userText = item.transcript.trim();
+		const replyText = item.reply.trim();
+		if (userText && replyText) {
+			turns.push({
+				role: "user",
+				text: userText.slice(0, 1e3)
+			});
+			turns.push({
+				role: "assistant",
+				text: replyText.slice(0, 1e3)
+			});
+		}
+	}
+	return turns.slice(-maxTurns);
+}
+async function fetchAiBackendStatus(signal) {
+	const target = getNovaApiTargetLabel();
+	if (typeof navigator !== "undefined" && navigator.onLine === false) return {
+		state: "offline",
+		configured: false,
+		model: "gemini-helium",
+		rateLimitPerMinute: 0,
+		requiresAuth: false,
+		target,
+		message: "Device is offline. Local voice commands still work."
+	};
+	try {
+		const response = await fetch(resolveApiUrl("/api/ai/status"), {
+			method: "GET",
+			signal
+		});
+		if (!response.ok) return {
+			state: "unreachable",
+			configured: false,
+			model: "gemini-helium",
+			rateLimitPerMinute: 0,
+			requiresAuth: false,
+			target,
+			message: `Backend returned HTTP ${response.status}. Check server deployment.`
+		};
+		const data = await response.json();
+		const configured = Boolean(data.configured);
+		return {
+			state: configured ? "connected" : "not-configured",
+			configured,
+			model: typeof data.model === "string" ? data.model : "gemini-helium",
+			rateLimitPerMinute: typeof data.rateLimitPerMinute === "number" ? data.rateLimitPerMinute : 20,
+			requiresAuth: Boolean(data.requiresAuth),
+			target,
+			message: configured ? "Secure server-side Gemini proxy is ready." : "Server reached, but GEMINI_API_KEY is not configured on the backend yet."
+		};
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") throw err;
+		return {
+			state: "unreachable",
+			configured: false,
+			model: "gemini-helium",
+			rateLimitPerMinute: 0,
+			requiresAuth: false,
+			target,
+			message: "Could not reach the NOVA AI backend. In an APK, set VITE_NOVA_API_BASE_URL to your deployed server."
+		};
+	}
+}
+async function askNovaAi(params) {
+	if (typeof navigator !== "undefined" && navigator.onLine === false) throw new NovaAiClientError("You are offline. Reconnect to ask Gemini AI — local commands still work offline.", "OFFLINE", true);
+	let response;
+	try {
+		response = await fetch(resolveApiUrl("/api/ai/chat"), {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				message: params.message,
+				language: params.language,
+				history: params.history
+			}),
+			signal: params.signal
+		});
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") throw err;
+		throw new NovaAiClientError("Network error while reaching the NOVA AI backend. Check your connection or backend URL and retry.", "NETWORK_ERROR", true);
+	}
+	let payload = {};
+	try {
+		payload = await response.json();
+	} catch {
+		payload = {};
+	}
+	if (!response.ok) throw new NovaAiClientError(typeof payload.error === "string" && payload.error.trim() ? payload.error : `AI request failed with HTTP ${response.status}.`, typeof payload.code === "string" ? payload.code : `HTTP_${response.status}`, typeof payload.retryable === "boolean" ? payload.retryable : response.status >= 500 || response.status === 429, response.status);
+	const reply = typeof payload.reply === "string" ? payload.reply.trim() : "";
+	if (!reply) throw new NovaAiClientError("The backend returned an empty AI reply. Please retry.", "EMPTY_RESPONSE", true, response.status);
+	return {
+		reply,
+		model: typeof payload.model === "string" ? payload.model : "gemini-helium",
+		language: params.language,
+		executedDeviceAction: false
 	};
 }
 // node_modules/@capacitor/core/dist/index.js
@@ -17484,6 +17934,47 @@ function App() {
 	});
 	const [wakeWordBusy, setWakeWordBusy] = import_react.useState(false);
 	const [wakeWordFeedback, setWakeWordFeedback] = import_react.useState(null);
+	const [aiStatus, setAiStatus] = import_react.useState(() => ({
+		state: "checking",
+		configured: false,
+		model: "gemini-helium",
+		rateLimitPerMinute: 20,
+		requiresAuth: false,
+		target: getNovaApiTargetLabel()
+	}));
+	const [aiStatusChecking, setAiStatusChecking] = import_react.useState(false);
+	const [aiLoading, setAiLoading] = import_react.useState(false);
+	const [aiError, setAiError] = import_react.useState(null);
+	const aiAbortRef = import_react.useRef(null);
+	const aiCancelledByUserRef = import_react.useRef(false);
+	const refreshAiStatus = import_react.useCallback(async () => {
+		setAiStatusChecking(true);
+		try {
+			const next = await fetchAiBackendStatus();
+			setAiStatus(next);
+		} finally {
+			setAiStatusChecking(false);
+		}
+	}, []);
+	import_react.useEffect(() => {
+		refreshAiStatus();
+		const handleOnline = () => void refreshAiStatus();
+		const handleOffline = () => {
+			setAiStatus((prev) => ({
+				...prev,
+				state: "offline",
+				configured: false,
+				message: "Device is offline. Local voice commands still work."
+			}));
+		};
+		window.addEventListener("online", handleOnline);
+		window.addEventListener("offline", handleOffline);
+		return () => {
+			window.removeEventListener("online", handleOnline);
+			window.removeEventListener("offline", handleOffline);
+			aiAbortRef.current?.abort();
+		};
+	}, [refreshAiStatus]);
 	import_react.useEffect(() => {
 		document.documentElement.classList.toggle("dark", settings.theme === "dark");
 		saveSettings(settings);
@@ -17532,6 +18023,9 @@ function App() {
 			setServiceStatus(next);
 			if (next.emergencyStopped || !next.active) {
 				if (next.emergencyStopped) {
+					aiAbortRef.current?.abort();
+					aiCancelledByUserRef.current = true;
+					setAiLoading(false);
 					speech.emergencyStop();
 					setServiceFeedback(next.message ?? "Emergency stop received from notification. Microphone released.");
 				}
@@ -17586,14 +18080,116 @@ function App() {
 			setNotificationFeedback((prev) => prev === msg ? null : prev);
 		}, 5e3);
 	}, []);
+	const sendToGeminiAi = import_react.useCallback(async (query, source) => {
+		aiAbortRef.current?.abort();
+		const controller = new AbortController();
+		aiAbortRef.current = controller;
+		aiCancelledByUserRef.current = false;
+		setPendingConfirmation(null);
+		setAiError(null);
+		setAiLoading(true);
+		speech.setStatus("processing");
+		try {
+			const recentContext = buildRecentAiContext(history, 8);
+			const response = await askNovaAi({
+				message: query,
+				language: settings.language,
+				history: recentContext,
+				signal: controller.signal
+			});
+			if (controller.signal.aborted || aiCancelledByUserRef.current) return;
+			const aiEntry = {
+				id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				transcript: query,
+				reply: response.reply,
+				kind: "ai_chat",
+				success: true,
+				language: settings.language,
+				timestamp: Date.now(),
+				roadmapPart: "Part 8",
+				aiModel: response.model,
+				source
+			};
+			setLatestEntry(aiEntry);
+			setHistory((prev) => [aiEntry, ...prev].slice(0, 60));
+			setAiStatus((prev) => ({
+				...prev,
+				state: "connected",
+				configured: true,
+				model: response.model
+			}));
+			speech.speak(response.reply, settings.language);
+		} catch (err) {
+			if (err instanceof DOMException && err.name === "AbortError" || aiCancelledByUserRef.current) {
+				speech.setStatus("idle");
+				return;
+			}
+			const message = err instanceof NovaAiClientError ? err.message : "Unable to reach Gemini AI right now. Please retry.";
+			const retryable = err instanceof NovaAiClientError ? err.retryable : true;
+			const code = err instanceof NovaAiClientError ? err.code : "UNKNOWN";
+			setAiError({
+				message,
+				retryable,
+				query
+			});
+			if (code === "OFFLINE") setAiStatus((prev) => ({
+				...prev,
+				state: "offline",
+				configured: false,
+				message
+			}));
+			else if (code === "NOT_CONFIGURED") setAiStatus((prev) => ({
+				...prev,
+				state: "not-configured",
+				configured: false,
+				message
+			}));
+			else if (code === "NETWORK_ERROR") setAiStatus((prev) => ({
+				...prev,
+				state: "unreachable",
+				configured: false,
+				message
+			}));
+			const errorEntry = {
+				id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				transcript: query,
+				reply: message,
+				kind: "ai_chat",
+				success: false,
+				aiError: true,
+				language: settings.language,
+				timestamp: Date.now(),
+				roadmapPart: "Part 8",
+				source
+			};
+			setLatestEntry(errorEntry);
+			setHistory((prev) => [errorEntry, ...prev].slice(0, 60));
+			speech.setStatus("idle");
+		} finally {
+			if (aiAbortRef.current === controller) {
+				aiAbortRef.current = null;
+				setAiLoading(false);
+			}
+		}
+	}, [
+		history,
+		settings.language,
+		speech
+	]);
 	const executeCommand = import_react.useCallback((rawText, source) => {
 		const cleaned = rawText.trim();
 		if (!cleaned) return;
 		speech.setErrorMessage(null);
+		setAiError(null);
 		const result = processNovaCommand(cleaned, settings.language, {
 			tasks,
 			alarms
 		});
+		if (shouldRouteToGemini(cleaned, result)) {
+			setActiveTab("assistant");
+			sendToGeminiAi(cleaned, source);
+			return;
+		}
 		if (result.addTask) {
 			const nextTask = {
 				id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -17661,6 +18257,7 @@ function App() {
 		speech.speak(result.reply, settings.language);
 	}, [
 		alarms,
+		sendToGeminiAi,
 		settings.language,
 		showTransientNotificationFeedback,
 		speech,
@@ -17797,6 +18394,9 @@ function App() {
 	};
 	const handleStopAssistantService = async () => {
 		setServiceBusy(true);
+		aiAbortRef.current?.abort();
+		aiCancelledByUserRef.current = true;
+		setAiLoading(false);
 		speech.emergencyStop();
 		try {
 			const [next, nextWake] = await Promise.all([stopAssistantService(), stopWakeWord()]);
@@ -17808,6 +18408,9 @@ function App() {
 		}
 	};
 	const handleEmergencyStopListening = async () => {
+		aiAbortRef.current?.abort();
+		aiCancelledByUserRef.current = true;
+		setAiLoading(false);
 		speech.emergencyStop();
 		setServiceBusy(true);
 		try {
@@ -17960,11 +18563,18 @@ function App() {
 						serviceStatus,
 						serviceBusy,
 						serviceFeedback,
+						aiStatus,
+						aiStatusChecking,
+						aiLoading,
+						aiError,
 						pendingConfirmation,
 						sampleWaveform: speech.sampleWaveform,
 						onMicToggle: handleMicToggle,
 						onSubmitText: (text) => executeCommand(text, "text"),
 						onReplayReply: handleReplayReply,
+						onStopSpeaking: speech.stopSpeaking,
+						onRetryAi: (query) => void sendToGeminiAi(query, "text"),
+						onRefreshAiStatus: () => void refreshAiStatus(),
 						onRequestPermission: speech.requestPermission,
 						onLanguageChange: (language) => handleUpdateSettings({ language }),
 						onConfirmAction: handleConfirmAction,
@@ -18010,6 +18620,9 @@ function App() {
 						wakeWordStatus,
 						wakeWordBusy,
 						wakeWordFeedback,
+						aiStatus,
+						aiStatusChecking,
+						onRefreshAiStatus: () => void refreshAiStatus(),
 						onUpdateSettings: handleUpdateSettings,
 						onTestVoice: handleTestVoice,
 						onRequestPermission: speech.requestPermission,

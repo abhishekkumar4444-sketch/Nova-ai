@@ -91,6 +91,7 @@ export type CommandKind =
   | 'sensitive_confirm'
   | 'greeting'
   | 'upcoming'
+  | 'ai_chat'
   | 'help';
 
 export type NavTab = 'assistant' | 'history' | 'android' | 'settings';
@@ -166,7 +167,31 @@ export interface CommandHistoryItem {
   actionUrl?: string;
   androidIntent?: string;
   roadmapPart?: string;
+  aiModel?: string;
+  aiError?: boolean;
   source: 'voice' | 'text';
+}
+
+export type AiConnectionState =
+  | 'checking'
+  | 'connected'
+  | 'not-configured'
+  | 'offline'
+  | 'unreachable';
+
+export interface AiBackendStatus {
+  state: AiConnectionState;
+  configured: boolean;
+  model: string;
+  rateLimitPerMinute: number;
+  requiresAuth: boolean;
+  target: string;
+  message?: string;
+}
+
+export interface AiChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
 }
 
 export interface NovaSettings {

@@ -82,9 +82,14 @@ export function useSpeechAssistant({
   const levelRef = useRef<number>(0);
   const finalReceivedRef = useRef<boolean>(false);
   const emergencyStoppedRef = useRef<boolean>(false);
+  const statusRef = useRef<AssistantStatus>('idle');
   const sessionIdRef = useRef<number>(0);
   const onFinalRef = useRef(onFinalTranscript);
   const settingsRef = useRef(settings);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     onFinalRef.current = onFinalTranscript;
@@ -262,9 +267,20 @@ export function useSpeechAssistant({
     stopAll();
   }, [stopAll]);
 
+  const stopSpeaking = useCallback(() => {
+    if (ttsSupported) {
+      window.speechSynthesis.cancel();
+    }
+    setStatus((prev) => (prev === 'responding' ? 'idle' : prev));
+  }, [ttsSupported]);
+
   const speak = useCallback(
     (text: string, overrideLang?: AssistantLanguage) => {
       const current = settingsRef.current;
+      // Never speak over an active microphone capture session.
+      if (statusRef.current === 'listening' || recognitionRef.current) {
+        return;
+      }
       if (!ttsSupported || !current.ttsEnabled) {
         setStatus('idle');
         return;
@@ -451,6 +467,7 @@ export function useSpeechAssistant({
     requestPermission,
     startListening,
     stopListening,
+    stopSpeaking,
     stopAll,
     emergencyStop,
     speak,

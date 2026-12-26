@@ -12,7 +12,14 @@ import { HistoryView } from './components/HistoryView';
 import { NovaLogo } from './components/NovaLogo';
 import { SettingsView } from './components/SettingsView';
 import { useSpeechAssistant } from './hooks/useSpeechAssistant';
-import { processNovaCommand } from './lib/commandProcessor';
+import { processNovaCommand, shouldRouteToGemini } from './lib/commandProcessor';
+import {
+  askNovaAi,
+  buildRecentAiContext,
+  fetchAiBackendStatus,
+  getNovaApiTargetLabel,
+  NovaAiClientError,
+} from './lib/novaAiClient';
 import {
   cancelNativeReminder,
   completeNativeReminder,
@@ -60,6 +67,7 @@ import {
   saveTasks,
 } from './lib/storage';
 import type {
+  AiBackendStatus,
   AssistantServiceStatus,
   CommandHistoryItem,
   NavTab,
@@ -142,6 +150,53 @@ export default function App() {
   });
   const [wakeWordBusy, setWakeWordBusy] = useState(false);
   const [wakeWordFeedback, setWakeWordFeedback] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<AiBackendStatus>(() => ({
+    state: 'checking',
+    configured: false,
+    model: 'gemini-helium',
+    rateLimitPerMinute: 20,
+    requiresAuth: false,
+    target: getNovaApiTargetLabel(),
+  }));
+  const [aiStatusChecking, setAiStatusChecking] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<{
+    message: string;
+    retryable: boolean;
+    query: string;
+  } | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
+  const aiCancelledByUserRef = useRef(false);
+
+  const refreshAiStatus = useCallback(async () => {
+    setAiStatusChecking(true);
+    try {
+      const next = await fetchAiBackendStatus();
+      setAiStatus(next);
+    } finally {
+      setAiStatusChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAiStatus();
+    const handleOnline = () => void refreshAiStatus();
+    const handleOffline = () => {
+      setAiStatus((prev) => ({
+        ...prev,
+        state: 'offline',
+        configured: false,
+        message: 'Device is offline. Local voice commands still work.',
+      }));
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      aiAbortRef.current?.abort();
+    };
+  }, [refreshAiStatus]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
@@ -209,6 +264,9 @@ export default function App() {
       setServiceStatus(next);
       if (next.emergencyStopped || !next.active) {
         if (next.emergencyStopped) {
+          aiAbortRef.current?.abort();
+          aiCancelledByUserRef.current = true;
+          setAiLoading(false);
           speech.emergencyStop();
           setServiceFeedback(
             next.message ??
@@ -279,16 +337,122 @@ export default function App() {
     }, 5000);
   }, []);
 
+  const sendToGeminiAi = useCallback(
+    async (query: string, source: 'voice' | 'text') => {
+      aiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+      aiCancelledByUserRef.current = false;
+
+      setPendingConfirmation(null);
+      setAiError(null);
+      setAiLoading(true);
+      speech.setStatus('processing');
+
+      try {
+        const recentContext = buildRecentAiContext(history, 8);
+        const response = await askNovaAi({
+          message: query,
+          language: settings.language,
+          history: recentContext,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted || aiCancelledByUserRef.current) {
+          return;
+        }
+
+        const aiEntry: CommandHistoryItem = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          transcript: query,
+          reply: response.reply,
+          kind: 'ai_chat',
+          success: true,
+          language: settings.language,
+          timestamp: Date.now(),
+          roadmapPart: 'Part 8',
+          aiModel: response.model,
+          source,
+        };
+
+        setLatestEntry(aiEntry);
+        setHistory((prev) => [aiEntry, ...prev].slice(0, 60));
+        setAiStatus((prev) => ({
+          ...prev,
+          state: 'connected',
+          configured: true,
+          model: response.model,
+        }));
+        speech.speak(response.reply, settings.language);
+      } catch (err) {
+        if (
+          (err instanceof DOMException && err.name === 'AbortError') ||
+          aiCancelledByUserRef.current
+        ) {
+          speech.setStatus('idle');
+          return;
+        }
+
+        const message =
+          err instanceof NovaAiClientError
+            ? err.message
+            : 'Unable to reach Gemini AI right now. Please retry.';
+        const retryable =
+          err instanceof NovaAiClientError ? err.retryable : true;
+        const code = err instanceof NovaAiClientError ? err.code : 'UNKNOWN';
+
+        setAiError({ message, retryable, query });
+        if (code === 'OFFLINE') {
+          setAiStatus((prev) => ({ ...prev, state: 'offline', configured: false, message }));
+        } else if (code === 'NOT_CONFIGURED') {
+          setAiStatus((prev) => ({ ...prev, state: 'not-configured', configured: false, message }));
+        } else if (code === 'NETWORK_ERROR') {
+          setAiStatus((prev) => ({ ...prev, state: 'unreachable', configured: false, message }));
+        }
+
+        const errorEntry: CommandHistoryItem = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          transcript: query,
+          reply: message,
+          kind: 'ai_chat',
+          success: false,
+          aiError: true,
+          language: settings.language,
+          timestamp: Date.now(),
+          roadmapPart: 'Part 8',
+          source,
+        };
+        setLatestEntry(errorEntry);
+        setHistory((prev) => [errorEntry, ...prev].slice(0, 60));
+        speech.setStatus('idle');
+      } finally {
+        if (aiAbortRef.current === controller) {
+          aiAbortRef.current = null;
+          setAiLoading(false);
+        }
+      }
+    },
+    [history, settings.language, speech],
+  );
+
   const executeCommand = useCallback(
     (rawText: string, source: 'voice' | 'text') => {
       const cleaned = rawText.trim();
       if (!cleaned) return;
 
       speech.setErrorMessage(null);
+      setAiError(null);
       const result = processNovaCommand(cleaned, settings.language, {
         tasks,
         alarms,
       });
+
+      // Route general questions to the secure server-side Gemini backend.
+      if (shouldRouteToGemini(cleaned, result)) {
+        setActiveTab('assistant');
+        void sendToGeminiAi(cleaned, source);
+        return;
+      }
 
       if (result.addTask) {
         const nextTask: NovaTask = {
@@ -380,7 +544,14 @@ export default function App() {
       setActiveTab('assistant');
       speech.speak(result.reply, settings.language);
     },
-    [alarms, settings.language, showTransientNotificationFeedback, speech, tasks],
+    [
+      alarms,
+      sendToGeminiAi,
+      settings.language,
+      showTransientNotificationFeedback,
+      speech,
+      tasks,
+    ],
   );
 
   useEffect(() => {
@@ -601,6 +772,9 @@ export default function App() {
 
   const handleStopAssistantService = async () => {
     setServiceBusy(true);
+    aiAbortRef.current?.abort();
+    aiCancelledByUserRef.current = true;
+    setAiLoading(false);
     speech.emergencyStop();
     try {
       const [next, nextWake] = await Promise.all([
@@ -618,7 +792,10 @@ export default function App() {
   };
 
   const handleEmergencyStopListening = async () => {
-    // Immediately abort mic, SpeechRecognizer, TTS, wake-word, and pending callbacks.
+    // Immediately abort mic, SpeechRecognizer, TTS, wake-word, pending AI request, and callbacks.
+    aiAbortRef.current?.abort();
+    aiCancelledByUserRef.current = true;
+    setAiLoading(false);
     speech.emergencyStop();
     setServiceBusy(true);
     try {
@@ -835,11 +1012,18 @@ export default function App() {
             serviceStatus={serviceStatus}
             serviceBusy={serviceBusy}
             serviceFeedback={serviceFeedback}
+            aiStatus={aiStatus}
+            aiStatusChecking={aiStatusChecking}
+            aiLoading={aiLoading}
+            aiError={aiError}
             pendingConfirmation={pendingConfirmation}
             sampleWaveform={speech.sampleWaveform}
             onMicToggle={handleMicToggle}
             onSubmitText={(text) => executeCommand(text, 'text')}
             onReplayReply={handleReplayReply}
+            onStopSpeaking={speech.stopSpeaking}
+            onRetryAi={(query) => void sendToGeminiAi(query, 'text')}
+            onRefreshAiStatus={() => void refreshAiStatus()}
             onRequestPermission={speech.requestPermission}
             onLanguageChange={(language) => handleUpdateSettings({ language })}
             onConfirmAction={handleConfirmAction}
@@ -894,6 +1078,9 @@ export default function App() {
             wakeWordStatus={wakeWordStatus}
             wakeWordBusy={wakeWordBusy}
             wakeWordFeedback={wakeWordFeedback}
+            aiStatus={aiStatus}
+            aiStatusChecking={aiStatusChecking}
+            onRefreshAiStatus={() => void refreshAiStatus()}
             onUpdateSettings={handleUpdateSettings}
             onTestVoice={handleTestVoice}
             onRequestPermission={speech.requestPermission}

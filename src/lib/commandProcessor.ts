@@ -64,12 +64,20 @@ export function processNovaCommand(
   );
 }
 
+export function shouldRouteToGemini(
+  rawInput: string,
+  localResult: CommandResult,
+): boolean {
+  return Boolean(rawInput.trim()) && localResult.kind === 'help' && !localResult.success;
+}
+
 export const QUICK_COMMANDS: Array<{ label: string; command: string }> = [
   { label: 'Study tomorrow 6 PM', command: 'Remind me to study tomorrow at 6 PM' },
   { label: 'Kal subah 7 baje uthna', command: 'Kal subah 7 baje mujhe uthne ki yaad dilana' },
   { label: 'Upcoming reminders', command: 'Show my upcoming reminders' },
-  { label: 'Cancel study reminder', command: 'Cancel my study reminder' },
   { label: 'Add task buy milk', command: 'Add task buy milk' },
   { label: 'YouTube kholo', command: 'YouTube kholo' },
   { label: 'Call Mummy', command: 'Mummy ko call lagao' },
+  { label: 'Ask AI (Hinglish)', command: 'Photosynthesis simple Hinglish mein samjhao' },
+  { label: 'Ask AI (Hindi)', command: 'भारत की राजधानी और दो खास बातें बताओ' },
 ];

@@ -1,11 +1,13 @@
 import { BatteryCharging, Moon, Shield, Sun, Volume2 } from 'lucide-react';
 import type {
+  AiBackendStatus,
   AssistantLanguage,
   AssistantServiceStatus,
   MicPermissionState,
   NovaSettings,
   WakeWordStatus,
 } from '../types/nova';
+import { AiStatusCard } from './AiStatusCard';
 import { AssistantServiceCard } from './AssistantServiceCard';
 import { WakeWordCard } from './WakeWordCard';
 
@@ -21,6 +23,9 @@ interface SettingsViewProps {
   wakeWordStatus: WakeWordStatus;
   wakeWordBusy: boolean;
   wakeWordFeedback: string | null;
+  aiStatus: AiBackendStatus;
+  aiStatusChecking: boolean;
+  onRefreshAiStatus: () => void;
   onUpdateSettings: (patch: Partial<NovaSettings>) => void;
   onTestVoice: () => void;
   onRequestPermission: () => void;
@@ -57,6 +62,9 @@ export function SettingsView({
   wakeWordStatus,
   wakeWordBusy,
   wakeWordFeedback,
+  aiStatus,
+  aiStatusChecking,
+  onRefreshAiStatus,
   onUpdateSettings,
   onTestVoice,
   onRequestPermission,
@@ -272,8 +280,14 @@ export function SettingsView({
         </section>
       </div>
 
-      {/* Right Column: Foreground Service, Wake Word, Battery & Privacy */}
+      {/* Right Column: AI Backend, Foreground Service, Wake Word, Battery & Privacy */}
       <div className="lg:col-span-5 space-y-6">
+        <AiStatusCard
+          status={aiStatus}
+          checking={aiStatusChecking}
+          onRefresh={onRefreshAiStatus}
+        />
+
         <AssistantServiceCard
           status={serviceStatus}
           isListeningNow={isListeningNow}

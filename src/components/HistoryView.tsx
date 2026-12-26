@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  Check,
+  Copy,
   ExternalLink,
   RotateCcw,
   Search,
@@ -18,10 +20,11 @@ interface HistoryViewProps {
   onGoToAssistant: () => void;
 }
 
-type HistoryFilter = 'all' | 'apps' | 'alarms_tasks' | 'confirm';
+type HistoryFilter = 'all' | 'ai' | 'apps' | 'alarms_tasks' | 'confirm';
 
 const FILTERS: Array<{ id: HistoryFilter; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'ai', label: 'Gemini AI' },
   { id: 'apps', label: 'Apps & links' },
   { id: 'alarms_tasks', label: 'Alarms & tasks' },
   { id: 'confirm', label: 'Confirmations' },
@@ -42,6 +45,7 @@ const KIND_LABELS: Record<CommandKind, string> = {
   sensitive_confirm: 'Confirmation',
   greeting: 'Greeting',
   upcoming: 'Native roadmap',
+  ai_chat: 'Gemini AI',
   help: 'Help',
 };
 
@@ -57,10 +61,26 @@ export function HistoryView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopy = async (item: CommandHistoryItem) => {
+    try {
+      await navigator.clipboard.writeText(item.reply);
+      setCopiedId(item.id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === item.id ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore restricted clipboard permissions
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return history.filter((item) => {
+      if (filter === 'ai' && item.kind !== 'ai_chat') {
+        return false;
+      }
       if (filter === 'apps' && item.kind !== 'open_url' && item.kind !== 'open_app') {
         return false;
       }
@@ -249,6 +269,18 @@ export function HistoryView({
                     <Volume2 className="w-4 h-4" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(item)}
+                  aria-label={`Copy reply for ${item.transcript}`}
+                  className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+                >
+                  {copiedId === item.id ? (
+                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => onRerunCommand(item.transcript)}

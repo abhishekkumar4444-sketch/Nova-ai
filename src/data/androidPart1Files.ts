@@ -1448,9 +1448,9 @@ export const ROADMAP_UPGRADES: Array<{
   {
     part: 'Part 8',
     title: 'Secure Gemini AI Integration',
-    layer: 'Android + Cloud',
+    layer: 'Completed',
     description:
-      'Optionally forward complex text commands through a secure server proxy holding the API key for smarter natural replies.',
+      'Server-side Express proxy (server.ts) calling gemini-helium via @google/genai Interactions API with store: false, validation, rate limiting, CORS allowlist, multilingual context, Stop Speaking, Copy/Share, and offline/error retry. Requires GEMINI_API_KEY on the server; separate backend URL via VITE_NOVA_API_BASE_URL for APKs.',
   },
 ];
 
